@@ -15,6 +15,69 @@ To run the examples provided to show an estimation for the price of the first it
 > docker  exec -it prml-intro-backend-1 bash
 
  then
+
+## Chapter 5 - Neural Networks
+
+The project includes a manual NumPy implementation of a Bishop Chapter 5
+two-layer feed-forward network for Melbourne house-price regression.
+
+The network uses:
+
+$$
+A^{(1)} = XW^{(1)} + b^{(1)}, \qquad
+Z^{(1)} = \tanh(A^{(1)})
+$$
+
+$$
+Y = Z^{(1)}W^{(2)} + b^{(2)}
+$$
+
+Training minimizes the mean half sum-of-squares error:
+
+$$
+E = \frac{1}{2N}\sum_n(y_n-t_n)^2
+$$
+
+Backpropagation is implemented directly:
+
+$$
+\delta^{(2)} = Y-T,\qquad
+\delta^{(1)}=(\delta^{(2)}(W^{(2)})^T)\odot(1-(Z^{(1)})^2)
+$$
+
+The implementation also includes weight decay
+$(E_R=E+\frac{\lambda}{2}\sum_l|W^{(l)}|^2)$,
+gradient checking, a practical finite-difference Hessian, and a separate
+Mixture Density Network for conditional Gaussian mixtures.
+
+Run the Melbourne experiment:
+
+```bash
+.venv/bin/python experiments/melbourne_regression.py
+```
+
+Useful options include `--epochs`, `--hidden`, `--learning-rate`,
+`--batch-size`, `--regularization`, `--seed`, and `--output`.
+
+Run tests:
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+The Flask API provides:
+
+- `POST /api/neural-network/train`
+- `POST /api/neural-network/predict`
+- `POST /api/neural-network/evaluate`
+- `GET /api/neural-network/loss`
+- `GET /api/neural-network/hessian`
+- `POST /api/neural-network/mdn`
+
+The React route `/neural-network` provides feature selection, training
+configuration, loss, actual-versus-predicted plots, and test metrics.
+Bayesian neural-network treatment from Bishop section 5.7 is intentionally
+not implemented in this stage.
  
 >python3 bayes_prediction.py or python3 poly_prediction.py
 

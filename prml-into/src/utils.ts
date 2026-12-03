@@ -103,7 +103,13 @@ export const Chapters:Chapter[] = [
       { name: "Multinomial Distribution", number: 2.2, link: "/multinomial", description: "...", },
       { name: "Gaussian Distribution", number: 2.3, link: "/guassian", description: "...", }
     ]
-   }
+    },
+  {
+     name: "Neural Networks",
+     number: 5,
+     description: "Feed-forward networks, Hessians, and mixture density networks",
+     link: "/neural-network",
+  }
 ]
 
 const endpoint = "api/houses";

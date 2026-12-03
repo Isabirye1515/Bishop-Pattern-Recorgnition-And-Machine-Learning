@@ -12,6 +12,7 @@ import VideosPage from './components/videos';
 import StatsPage from './components/graphs/binomialGraph';
 import MultinomialGraph from './components/graphs/multinomialGraph';
 import DistributionExplorer from './components/graphs/guassian';
+import NeuralNetworkPage from './components/graphs/neuralNetwork';
 
 function App() {
    const [houses, setHouses] = useState<MelbourneHouse[]>([]);
@@ -40,6 +41,7 @@ function App() {
         <Route path = "/binomial-graph" element = {<StatsPage/>}/>
         <Route path = "/multinomial" element = {<MultinomialGraph/>}/>
         <Route path = "/guassian" element = {<DistributionExplorer />}/>
+        <Route path="/neural-network" element={<NeuralNetworkPage />} />
         
       </Routes>
       </>

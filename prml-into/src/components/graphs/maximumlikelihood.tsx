@@ -123,9 +123,9 @@ const MaximumLikelihood = () => {
     return { xMin: lo - pad, xMax: hi + pad }
   }, [values])
 
-  const { chartData, binWidth } = useMemo(() => {
+  const chartData = useMemo(() => {
     if (values.length === 0) {
-      return { chartData: [], binWidth: 1 }
+      return []
     }
 
     const nBins = 40
@@ -152,7 +152,7 @@ const MaximumLikelihood = () => {
       mlePdf: normalPdf(b.center, mleMu, mleSigma2),
     }))
 
-    return { chartData, binWidth: width }
+    return chartData
   }, [values, xMin, xMax, mu, sigma2, mleMu, mleSigma2])
 
   const userLL = useMemo(
