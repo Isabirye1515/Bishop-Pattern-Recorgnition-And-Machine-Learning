@@ -24,37 +24,6 @@ interface TutorChatProps {
   concept?: string;
 }
 
-const conceptAnswers: Record<string, { keywords: string[]; answer: string; followUp: string }> = {
-  likelihood: {
-    keywords: ["likelihood", "maximum", "mle", "mean", "variance"],
-    answer:
-      "For independent observations, Bishop writes the likelihood as $$p(\\mathbf{x}\\mid\\boldsymbol{\\theta})=\\prod_{n=1}^{N}p(x_n\\mid\\boldsymbol{\\theta})$$. Maximum likelihood chooses $\\boldsymbol{\\theta}_{\\mathrm{ML}}$ that maximizes this product, usually by maximizing its logarithm.",
-    followUp:
-      "For a Gaussian, what quantities are obtained by differentiating the log likelihood with respect to $\\mu$ and $\\sigma^2$?",
-  },
-  gaussian: {
-    keywords: ["gaussian", "normal", "mean", "variance", "covariance"],
-    answer:
-      "The univariate Gaussian is $$\\mathcal{N}(x\\mid\\mu,\\sigma^2)=\\frac{1}{(2\\pi\\sigma^2)^{1/2}}\\exp\\left\\{-\\frac{(x-\\mu)^2}{2\\sigma^2}\\right\\}$$. Its mean is $\\mu$ and its variance is $\\sigma^2$. In the multivariate case, Bishop replaces $\\sigma^2$ by covariance matrix $\\boldsymbol{\\Sigma}$.",
-    followUp:
-      "What happens to the Gaussian curve when $\\mu$ moves without changing $\\sigma^2$?",
-  },
-  bayes: {
-    keywords: ["bayes", "prior", "posterior", "bayesian", "evidence"],
-    answer:
-      "Bishop expresses the Bayesian update as $$p(\\mathbf{w}\\mid\\mathbf{t})=\\frac{p(\\mathbf{t}\\mid\\mathbf{w})p(\\mathbf{w})}{p(\\mathbf{t})}$$. The prior is updated using the likelihood to produce the posterior; the denominator is the marginal likelihood.",
-    followUp:
-      "Which term represents existing belief before observing the training targets?",
-  },
-  polynomial: {
-    keywords: ["polynomial", "curve", "regression", "basis", "least squares"],
-    answer:
-      "Bishop's polynomial model is $$y(x,\\mathbf{w})=w_0+w_1x+w_2x^2+\\cdots+w_Mx^M$$. Chapter 1 uses this curve-fitting setting to introduce over-fitting and the bias-variance tradeoff.",
-    followUp:
-      "Why does a larger polynomial degree not guarantee better predictive performance?",
-  },
-};
-
 function splitMessage(text: string) {
   const parts = text.split(/(\$\$[^$]+\$\$|\$[^$]+\$)/g).filter(Boolean);
   return parts;
@@ -80,29 +49,50 @@ export default function TutorChat({
     endRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages]);
 
-  const send = () => {
+  const send = async () => {
     const question = draft.trim();
-    if (!question) return;
+    if (!question || sending) return;
 
     setMessages((current) => [...current, { role: "learner", text: question }]);
     setDraft("");
     setSending(true);
 
-    const lower = question.toLowerCase();
-    const entry =
-      Object.values(conceptAnswers).find((item) =>
-        item.keywords.some((keyword) => lower.includes(keyword)),
-      ) ??
-      conceptAnswers[concept] ??
-      conceptAnswers.likelihood;
-
-    window.setTimeout(() => {
+    try {
+      const response = await fetch("/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          message: question,
+          concept,
+          history: messages.slice(1).slice(-20).map((message) => ({
+            role: message.role === "learner" ? "user" : "model",
+            text: message.text,
+          })),
+        }),
+      });
+      const result: { answer?: unknown; error?: unknown } = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof result.error === "string" ? result.error : "The tutor request failed.",
+        );
+      }
+      const answer = result.answer;
+      if (typeof answer !== "string" || !answer.trim()) {
+        throw new Error("The tutor returned an empty response.");
+      }
       setMessages((current) => [
         ...current,
-        { role: "tutor", text: `${entry.answer}\n\n**Guiding question:** ${entry.followUp}` },
+        { role: "tutor", text: answer },
       ]);
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : "Please try again.";
+      setMessages((current) => [
+        ...current,
+        { role: "tutor", text: `I couldn't get an answer: ${detail}` },
+      ]);
+    } finally {
       setSending(false);
-    }, 350);
+    }
   };
 
   if (!open) return null;
@@ -188,7 +178,7 @@ export default function TutorChat({
         {sending && (
           <Box sx={{ display: "flex", gap: 1, alignItems: "center", px: 1 }}>
             <CircularProgress size={16} />
-            <Typography variant="caption">Connecting the explanation...</Typography>
+            <Typography variant="caption">Asking Gemini...</Typography>
           </Box>
         )}
         <div ref={endRef} />

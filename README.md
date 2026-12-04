@@ -82,3 +82,39 @@ not implemented in this stage.
  
 >python3 bayes_prediction.py or python3 poly_prediction.py
 
+## Google AI Studio API key setup
+
+1. Create an API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
+2. In the repository root, create or edit `.env` and add:
+
+   ```env
+   GEMINI_API_KEY=your_api_key_here
+   ```
+
+   Replace the placeholder with your key. Do not commit the key. The backend
+   also accepts `GOOGLE_API_KEY` if that is the variable name you already use.
+
+### Use the key with the web chatbot
+
+The chatbot sends requests to the Flask backend, which reads the key from the
+repository-root `.env`. The key is not needed in the frontend or in
+`prml-into/.env`. Build and start the backend with:
+
+```bash
+docker compose up -d --build backend
+```
+
+### Optional: run `llm.py` locally
+
+`llm.py` runs on your local machine and sends requests to Google AI Studio; it
+does not train or run a model locally. Install its dependencies if needed and
+run it from the repository root:
+
+```bash
+python3 -m pip install google-genai python-dotenv
+python3 llm.py
+```
+
+The `.env` file is ignored by Git. Keep your API key private and do not paste
+it into source files.
+

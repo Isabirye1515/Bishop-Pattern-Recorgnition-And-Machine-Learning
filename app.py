@@ -17,9 +17,15 @@ from hessian import analyze_hessian, numerical_hessian
 from preprocessing import StandardPreprocessor
 from mixture_density_network import BishopMixtureDensityNetwork
 from pathlib import Path
+import os
+import time
 import numpy as np
+from dotenv import load_dotenv
+from google import genai
+from google.genai import errors, types
 
 app = Flask(__name__)
+load_dotenv()
 
 data = pd.read_csv(Path(__file__).resolve().parent / "melb_data.csv")
 info = data[0:200]
@@ -318,6 +324,98 @@ def home():
     houses = info.astype(object).where(pd.notna(info), None)
 
     return jsonify(houses.to_dict(orient="records"))
+
+
+@app.post("/api/chat")
+def chat_api():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON request body is required."}), 400
+
+    message = payload.get("message")
+    if not isinstance(message, str) or not message.strip():
+        return jsonify({"error": "Enter a question before sending."}), 400
+    if len(message) > 4000:
+        return jsonify({"error": "Questions must be 4000 characters or fewer."}), 400
+
+    history = payload.get("history", [])
+    if not isinstance(history, list) or len(history) > 20:
+        return jsonify({"error": "Chat history must contain at most 20 messages."}), 400
+
+    contents = []
+    for entry in history:
+        if (
+            not isinstance(entry, dict)
+            or entry.get("role") not in {"user", "model"}
+            or not isinstance(entry.get("text"), str)
+        ):
+            return jsonify({"error": "Chat history contains an invalid message."}), 400
+        text = entry["text"].strip()
+        if text:
+            contents.append(types.Content(
+                role=entry["role"],
+                parts=[types.Part.from_text(text=text[:4000])],
+            ))
+
+    concept = payload.get("concept", "")
+    if not isinstance(concept, str):
+        return jsonify({"error": "The learning context must be text."}), 400
+
+    contents.append(types.Content(
+        role="user",
+        parts=[types.Part.from_text(text=message.strip())],
+    ))
+    api_key = os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")
+    if not api_key:
+        return jsonify({
+            "error": "Gemini is not configured. Set GEMINI_API_KEY or GOOGLE_API_KEY on the backend."
+        }), 503
+
+    try:
+        client = genai.Client(api_key=api_key)
+        retry_attempt = 0
+        retry_delay = 2
+        while True:
+            try:
+                response = client.models.generate_content(
+                    model="gemini-3.5-flash-lite",
+                    contents=contents,
+                    config=types.GenerateContentConfig(
+                        system_instruction=(
+                            "You are the PRML learning companion for Bishop's Pattern "
+                            "Recognition and Machine Learning. Explain concepts clearly, "
+                            "use correct mathematical notation and LaTeX when helpful, "
+                            "and encourage understanding. Be honest when a detail is "
+                            "uncertain. The learner is currently studying: "
+                            f"{concept[:200]}."
+                        ),
+                    ),
+                )
+                break
+            except errors.ServerError as error:
+                if error.code != 503:
+                    raise
+                retry_attempt += 1
+                app.logger.warning(
+                    "Gemini is temporarily unavailable; retry %d in %d seconds.",
+                    retry_attempt,
+                    retry_delay,
+                )
+                time.sleep(retry_delay)
+                retry_delay = min(retry_delay * 2, 60)
+
+        answer = response.text
+        if not answer or not answer.strip():
+            app.logger.error("Gemini returned an empty chat response.")
+            return jsonify({
+                "error": "Gemini returned an empty response. Please try again."
+            }), 502
+        return jsonify({"answer": answer.strip()})
+    except Exception:
+        app.logger.exception("Gemini chat request failed")
+        return jsonify({
+            "error": "The tutor could not get a response from Gemini. Please try again."
+        }), 502
 
 
 @app.get("/api/neural-network/features")
