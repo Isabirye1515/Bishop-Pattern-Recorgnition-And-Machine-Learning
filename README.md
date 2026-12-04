@@ -8,6 +8,7 @@ Run the packages install commander
 > npm install <br/>
 
 Then run Docker build
+>cd ..
 
 > docker compose up -d --build
 
