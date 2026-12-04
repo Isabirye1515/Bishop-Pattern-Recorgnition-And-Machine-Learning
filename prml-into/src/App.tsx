@@ -13,7 +13,7 @@ import StatsPage from './components/graphs/binomialGraph';
 import MultinomialGraph from './components/graphs/multinomialGraph';
 import DistributionExplorer from './components/graphs/guassian';
 import NeuralNetworkPage from './components/graphs/neuralNetwork';
-import LearningWorkspace from './components/LearningWorkspace';
+import ChapterWorkspace from './components/ChapterWorkspace';
 
 function App() {
    const [houses, setHouses] = useState<MelbourneHouse[]>([]);
@@ -35,7 +35,8 @@ function App() {
       <HeaderPage />
       <Routes>
         <Route path='/' element={<Introduction/>} />
-        <Route path='/learn' element={<LearningWorkspace />} />
+        <Route path='/learn' element={<ChapterWorkspace />} />
+        <Route path='/chapters/:chapterId' element={<ChapterWorkspace />} />
         <Route path='/scatter-graph' element={<HousePriceChart houses={houses} />} />
         <Route path = "/polynomial-fit" element={<PolynomialFitPage/>} />
         <Route path = "/maximum-likelihood" element={<MaximumLikelihood />} />

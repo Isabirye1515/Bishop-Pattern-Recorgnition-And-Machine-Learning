@@ -10,7 +10,8 @@ from guassian import (
     conditional_density,
 )
 from multinomial import multinomial_distribution
-from coefficients import polynomial_fit
+from coefficients import polynomial_fit, polynomial_training_experiment
+from bishop_distributions import gaussian_mle, multivariate_gaussian_summary
 from bishop_neural_network import BishopNeuralNetwork
 from hessian import analyze_hessian, numerical_hessian
 from preprocessing import StandardPreprocessor
@@ -122,6 +123,55 @@ def polynomial_fit_api():
         return jsonify({
             "error": str(error)
         }), 400
+
+
+@app.post("/api/chapter1/experiment")
+def chapter1_experiment_api():
+    payload = request.get_json(silent=True) or {}
+    feature = str(payload.get("feature", "Rooms"))
+    degree = int(payload.get("degree", 1))
+    seed = int(payload.get("seed", 42))
+    train_fraction = float(payload.get("train_fraction", 0.7))
+    try:
+        result = polynomial_training_experiment(
+            data=data,
+            feature=feature,
+            degree=degree,
+            seed=seed,
+            train_fraction=train_fraction,
+        )
+        result["chapter"] = 1
+        result["experiment"] = "polynomial_generalization"
+        return jsonify(result)
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error), "chapter": 1}), 400
+
+
+@app.post("/api/chapter2/gaussian-mle")
+def chapter2_gaussian_mle_api():
+    payload = request.get_json(silent=True) or {}
+    feature = str(payload.get("feature", "Rooms"))
+    if feature not in data.columns:
+        return jsonify({"error": f"Unknown feature: {feature}", "chapter": 2}), 400
+    try:
+        values = pd.to_numeric(data[feature], errors="coerce").dropna()
+        result = gaussian_mle(values)
+        result.update({"chapter": 2, "experiment": "gaussian_mle", "feature": feature})
+        return jsonify(result)
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error), "chapter": 2}), 400
+
+
+@app.post("/api/chapter2/multivariate-gaussian")
+def chapter2_multivariate_gaussian_api():
+    payload = request.get_json(silent=True) or {}
+    features = payload.get("features", ["Rooms", "Price"])
+    try:
+        result = multivariate_gaussian_summary(data, features)
+        result.update({"chapter": 2, "experiment": "multivariate_gaussian"})
+        return jsonify(result)
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error), "chapter": 2}), 400
 
 
 @app.route("/api/multinomial")
