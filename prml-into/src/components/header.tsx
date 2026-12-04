@@ -21,11 +21,14 @@ import {
   ExpandLess,
   ExpandMore,
   PersonalVideo,
+  AutoStories,
+  Psychology as PsychologyIcon,
 } from "@mui/icons-material";
 
 import { Link as RouterLink } from "react-router-dom";
 
 import { Chapters, type Chapter } from "../utils";
+import TutorChat from "./TutorChat";
 
 const drawerWidth = 320;
 
@@ -99,6 +102,9 @@ const HeaderPage = () => {
   const [drawerOpen, setDrawerOpen] =
     React.useState(false);
 
+  const [tutorOpen, setTutorOpen] =
+    React.useState(false);
+
   const handleMenu = (
     event: React.MouseEvent<HTMLElement>
   ) => {
@@ -133,12 +139,39 @@ const HeaderPage = () => {
             variant="h6"
             component="div"
             sx={{ flexGrow: 1 }}
+            role="button"
+            tabIndex={0}
             onClick={() => {
               window.location.href = "/";
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Enter") window.location.href = "/";
             }}
           >
             Bishop Pattern Recognition And Machine Learning
           </Typography>
+
+          <IconButton
+            size="large"
+            aria-label="Open learning studio"
+            color="inherit"
+            onClick={() => {
+              window.location.href = "/learn";
+            }}
+            sx={{ mr: 0.5 }}
+          >
+            <AutoStories />
+          </IconButton>
+
+          <IconButton
+            size="large"
+            aria-label="Open Bishop tutor"
+            color="inherit"
+            onClick={() => setTutorOpen(true)}
+            sx={{ mr: 0.5 }}
+          >
+            <PsychologyIcon />
+          </IconButton>
 
           {/* Account menu */}
                <IconButton
@@ -223,6 +256,11 @@ const HeaderPage = () => {
           </List>
         </Box>
       </Drawer>
+      <TutorChat
+        open={tutorOpen}
+        onClose={() => setTutorOpen(false)}
+        concept="likelihood"
+      />
     </>
   );
 };
