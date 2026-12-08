@@ -1,4 +1,4 @@
-from flask import Flask, json, jsonify, request
+from flask import Flask, abort, json, jsonify, request, send_from_directory
 import pandas as pd
 from binomial import bernoulli_bayes_curves, discrete_distribution
 from guassian import (
@@ -24,8 +24,10 @@ from dotenv import load_dotenv
 from google import genai
 from google.genai import errors, types
 
-app = Flask(__name__)
+app = Flask(__name__, static_folder=None)
 load_dotenv()
+
+FRONTEND_BUILD_DIR = Path(__file__).resolve().parent / "prml-into" / "dist"
 
 data = pd.read_csv(Path(__file__).resolve().parent / "melb_data.csv")
 info = data[0:200]
@@ -657,10 +659,26 @@ def neural_network_mdn_api():
     })
 
 
+@app.get("/")
+def frontend_index():
+    return send_from_directory(FRONTEND_BUILD_DIR, "index.html")
+
+
+@app.get("/<path:path>")
+def frontend_route(path):
+    if path == "api" or path.startswith("api/"):
+        abort(404)
+
+    requested_file = FRONTEND_BUILD_DIR / path
+    if requested_file.is_file():
+        return send_from_directory(FRONTEND_BUILD_DIR, path)
+    return send_from_directory(FRONTEND_BUILD_DIR, "index.html")
+
+
 if __name__ == "__main__":
     app.run(
         host="0.0.0.0",
-        port=5000,
-        debug=True
+        port=int(os.environ.get("PORT", 5000)),
+        debug=False,
     )
 

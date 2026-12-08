@@ -12,6 +12,10 @@ Then run Docker build
 
 > docker compose up -d --build
 
+The root Docker image builds and serves the React app together with the Flask
+API. When deploying that image, the app is available at `/`; Flask API routes
+remain under `/api/` and are served by Gunicorn.
+
 To run the examples provided to show an estimation for the price of the first item in the dataset
 > docker  exec -it prml-intro-backend-1 bash
 
