@@ -14,6 +14,7 @@ from mixture_density_network import (
     BishopMixtureDensityNetwork,
     softmax,
 )
+from neural_network_artifact import load_model_artifact, save_model_artifact
 from preprocessing import StandardPreprocessor
 
 
@@ -78,6 +79,31 @@ def test_preprocessing_uses_training_statistics_and_inverse_transform():
         preprocessor.inverse_transform_target(target), frame["Price"].to_numpy(),
         atol=1e-12
     )
+
+
+def test_saved_model_artifact_preserves_predictions_and_preprocessing(tmp_path):
+    frame = pd.DataFrame({
+        "Rooms": [1.0, 2.0, 3.0, 4.0],
+        "Distance": [2.0, 4.0, 6.0, 8.0],
+        "Price": [100.0, 200.0, 300.0, 400.0],
+    })
+    preprocessor = StandardPreprocessor(["Rooms", "Distance"]).fit(frame)
+    X = preprocessor.transform_features(frame)
+    model = BishopNeuralNetwork(input_size=2, hidden_size=3, random_seed=5)
+    model.fit(X, preprocessor.transform_target(frame["Price"]), epochs=5)
+    expected = preprocessor.inverse_transform_target(model.predict(X).reshape(-1))
+
+    artifact_path = save_model_artifact(
+        tmp_path / "nested" / "house_model.npz", model, preprocessor
+    )
+    loaded_model, loaded_preprocessor, metadata = load_model_artifact(artifact_path)
+    actual = loaded_preprocessor.inverse_transform_target(
+        loaded_model.predict(loaded_preprocessor.transform_features(frame)).reshape(-1)
+    )
+
+    np.testing.assert_allclose(actual, expected)
+    assert metadata["feature_names"] == ["Rooms", "Distance"]
+    assert metadata["target_name"] == "Price"
 
 
 def test_numerical_hessian_is_symmetric():

@@ -61,6 +61,19 @@ Run the Melbourne experiment:
 .venv/bin/python experiments/melbourne_regression.py
 ```
 
+Training saves a portable `experiments/output/melbourne_model.npz` artifact
+containing the network weights and the fitted preprocessing values. Make a
+prediction with the same feature names used to train the model:
+
+```bash
+.venv/bin/python predict_melbourne.py experiments/output/melbourne_model.npz \
+  '{"Rooms": 3, "Distance": 5, "Bedroom2": 3, "Bathroom": 2, "Car": 1, "Landsize": 200, "BuildingArea": 120, "YearBuilt": 2000, "Propertycount": 5000}'
+```
+
+Use `--model-path /path/to/model.npz` with the training command to choose a
+different artifact location. The artifact can be loaded with
+`neural_network_artifact.load_model_artifact` for prediction from Python.
+
 Useful options include `--epochs`, `--hidden`, `--learning-rate`,
 `--batch-size`, `--regularization`, `--seed`, and `--output`.
 

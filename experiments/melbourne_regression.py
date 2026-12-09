@@ -17,6 +17,7 @@ sys.path.insert(0, str(ROOT))
 
 from bishop_neural_network import BishopNeuralNetwork
 from hessian import analyze_hessian, numerical_hessian
+from neural_network_artifact import save_model_artifact
 from preprocessing import (
     DEFAULT_FEATURES,
     StandardPreprocessor,
@@ -146,6 +147,7 @@ def main() -> None:
     parser.add_argument("--regularization", type=float, default=0.0001)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--output", default=str(ROOT / "experiments" / "output"))
+    parser.add_argument("--model-path", help="Where to save the trained .npz model")
     args = parser.parse_args()
 
     output_dir = Path(args.output)
@@ -185,6 +187,12 @@ def main() -> None:
         X_validation=X_validation, y_validation=y_validation,
         epochs=args.epochs,
     )
+    model_path = (
+        Path(args.model_path)
+        if args.model_path
+        else output_dir / "melbourne_model.npz"
+    )
+    save_model_artifact(model_path, model, preprocessor)
 
     standardized_test_predictions = model.predict(X_test).reshape(-1)
     test_predictions = preprocessor.inverse_transform_target(
@@ -229,6 +237,7 @@ def main() -> None:
     print("Numerical Hessian symmetry error:", hessian_result.symmetry_error)
     print("Numerical Hessian condition number:", hessian_result.condition_number)
     print("Plots saved to:", output_dir)
+    print("Saved prediction model to:", model_path)
 
 
 if __name__ == "__main__":
