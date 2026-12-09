@@ -5,6 +5,7 @@ import {
   Checkbox,
   FormControlLabel,
   Grid,
+  MenuItem,
   Paper,
   TextField,
   Typography,
@@ -43,7 +44,23 @@ interface TrainingResponse {
   validation_loss: number[];
   metrics: { mse: number; rmse: number; mae: number; r2: number };
   predictions: Array<{ actual: number; predicted: number; residual: number }>;
+  test_rows: Array<{
+    row_number: number;
+    feature_values: Record<string, number | null>;
+    actual: number;
+    predicted: number;
+    error: number;
+    absolute_error: number;
+  }>;
 }
+
+const formatPrice = (value: number, showSign = false) =>
+  new Intl.NumberFormat("en-AU", {
+    style: "currency",
+    currency: "AUD",
+    maximumFractionDigits: 0,
+    ...(showSign ? { signDisplay: "always" as const } : {}),
+  }).format(value);
 
 export default function NeuralNetworkPage() {
   const [features, setFeatures] = useState(FEATURE_NAMES);
@@ -54,6 +71,7 @@ export default function NeuralNetworkPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<TrainingResponse | null>(null);
+  const [selectedRowNumber, setSelectedRowNumber] = useState<number | "">("");
 
   const toggleFeature = (feature: string) => {
     setFeatures((current) =>
@@ -82,6 +100,7 @@ export default function NeuralNetworkPage() {
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Training failed.");
       setResult(body);
+      setSelectedRowNumber(body.test_rows[0]?.row_number ?? "");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Training failed.");
     } finally {
@@ -94,6 +113,9 @@ export default function NeuralNetworkPage() {
     training: value,
     validation: result.validation_loss[index],
   }));
+  const selectedTestRow = result?.test_rows.find(
+    (row) => row.row_number === selectedRowNumber,
+  );
 
   return (
     <Box sx={{ p: 3, pt: 10 }}>
@@ -165,6 +187,63 @@ export default function NeuralNetworkPage() {
         <Grid size={{ xs: 12, md: 8 }}>
           {result && (
             <Grid container spacing={2}>
+              <Grid size={12}>
+                <Paper sx={{ p: 2 }}>
+                  <Typography variant="h6">Inspect a held-out test row</Typography>
+                  <Typography color="text.secondary" sx={{ mb: 1 }}>
+                    These rows were not used to train the model. Compare the
+                    known price with the model's prediction.
+                  </Typography>
+                  <TextField
+                    select
+                    fullWidth
+                    label="Dataset row"
+                    value={selectedRowNumber}
+                    onChange={(event) =>
+                      setSelectedRowNumber(Number(event.target.value))
+                    }
+                  >
+                    {result.test_rows.map((row) => (
+                      <MenuItem key={row.row_number} value={row.row_number}>
+                        Row {row.row_number} — actual {formatPrice(row.actual)}
+                      </MenuItem>
+                    ))}
+                  </TextField>
+                  {selectedTestRow && (
+                    <>
+                      <Grid container spacing={1} sx={{ mt: 1 }}>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            Actual price: {formatPrice(selectedTestRow.actual)}
+                          </Paper>
+                        </Grid>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            Predicted price: {formatPrice(selectedTestRow.predicted)}
+                          </Paper>
+                        </Grid>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            Absolute error: {formatPrice(selectedTestRow.absolute_error)}
+                          </Paper>
+                        </Grid>
+                        <Grid size={{ xs: 12, sm: 6, md: 3 }}>
+                          <Paper variant="outlined" sx={{ p: 1.5 }}>
+                            Error (predicted - actual):{" "}
+                            {formatPrice(selectedTestRow.error, true)}
+                          </Paper>
+                        </Grid>
+                      </Grid>
+                      <Typography sx={{ mt: 1 }}>
+                        Input values:{" "}
+                        {Object.entries(selectedTestRow.feature_values)
+                          .map(([name, value]) => `${name}: ${value ?? "missing"}`)
+                          .join(", ")}
+                      </Typography>
+                    </>
+                  )}
+                </Paper>
+              </Grid>
               <Grid size={12}>
                 <Paper sx={{ p: 2 }}>
                   <Typography variant="h6">Training loss</Typography>

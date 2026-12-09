@@ -513,6 +513,26 @@ def neural_network_train_api():
     sample_indices = np.linspace(
         0, len(test_actual) - 1, sample_count, dtype=int
     )
+    test_rows = []
+    for prediction_index, frame_index in enumerate(test_index):
+        source_row = frame.iloc[frame_index]
+        feature_values = {}
+        for feature in features:
+            value = pd.to_numeric(source_row[feature], errors="coerce")
+            feature_values[feature] = (
+                float(value) if np.isfinite(value) else None
+            )
+        actual = float(test_actual[prediction_index])
+        predicted = float(test_pred[prediction_index])
+        test_rows.append({
+            "row_number": int(frame.index[frame_index]) + 1,
+            "feature_values": feature_values,
+            "actual": actual,
+            "predicted": predicted,
+            "error": predicted - actual,
+            "absolute_error": abs(predicted - actual),
+        })
+
     return jsonify({
         "model": "bishop_neural_network",
         "features": features,
@@ -532,6 +552,7 @@ def neural_network_train_api():
             }
             for index in sample_indices
         ],
+        "test_rows": test_rows,
     })
 
 
