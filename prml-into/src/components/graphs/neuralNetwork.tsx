@@ -94,7 +94,7 @@ export default function NeuralNetworkPage() {
           learning_rate: learningRate,
           epochs,
           regularization,
-          batch_size: 32,
+          batch_size: 128,
         }),
       });
       const body = await response.json();

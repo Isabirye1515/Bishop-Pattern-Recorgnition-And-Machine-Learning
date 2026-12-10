@@ -248,7 +248,7 @@ const HeaderPage = () => {
           <List>
             {Chapters.map((chapter) => (
               <ChapterItem
-                key={chapter.link}
+                key={chapter.number}
                 chapter={chapter}
                 onNavigate={() => setDrawerOpen(false)}
               />

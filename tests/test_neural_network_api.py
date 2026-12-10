@@ -22,6 +22,7 @@ def test_training_response_exposes_actual_and_predicted_held_out_rows(monkeypatc
     )
 
     assert response.status_code == 200
+    assert backend.chapter5_state["model"].batch_size == 128
     test_rows = response.json["test_rows"]
     assert len(test_rows) == 6
     for row in test_rows:

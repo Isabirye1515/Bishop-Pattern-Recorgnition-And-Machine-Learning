@@ -12,4 +12,4 @@ RUN pip install --no-cache-dir --default-timeout=120 --retries=10 -r requirement
 COPY . .
 COPY --from=frontend-build /frontend/dist /app/prml-into/dist
 EXPOSE 5000
-CMD ["sh", "-c", "exec gunicorn --bind 0.0.0.0:${PORT:-5000} app:app"]
+CMD ["sh", "-c", "exec gunicorn --timeout ${GUNICORN_TIMEOUT:-300} --bind 0.0.0.0:${PORT:-5000} app:app"]

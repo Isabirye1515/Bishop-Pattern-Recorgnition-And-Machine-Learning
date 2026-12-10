@@ -433,7 +433,7 @@ def neural_network_train_api():
     learning_rate = float(payload.get("learning_rate", 0.01))
     epochs = int(payload.get("epochs", 300))
     regularization = float(payload.get("regularization", 0.0001))
-    batch_size = payload.get("batch_size")
+    batch_size = payload.get("batch_size", 128)
     seed = int(payload.get("random_seed", 42))
 
     if not isinstance(features, list) or not features:
