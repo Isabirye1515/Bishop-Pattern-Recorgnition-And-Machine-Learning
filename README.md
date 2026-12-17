@@ -24,7 +24,10 @@ To run the examples provided to show an estimation for the price of the first it
 ## Chapter 5 - Neural Networks
 
 The project includes a manual NumPy implementation of a Bishop Chapter 5
-two-layer feed-forward network for Melbourne house-price regression.
+feed-forward network. It supports configurable depth and width, multi-output
+regression, binary/multiclass/multilabel classification, minibatches, and
+per-layer activations. The one-hidden-layer equations below are the special
+case used by the Melbourne house-price example.
 
 The network uses:
 
@@ -62,8 +65,8 @@ Run the Melbourne experiment:
 ```
 
 Training saves a portable `experiments/output/melbourne_model.npz` artifact
-containing the network weights and the fitted preprocessing values. Make a
-prediction with the same feature names used to train the model:
+containing all layer weights and fitted preprocessing values. Make a prediction
+with the same feature names used to train the model:
 
 ```bash
 .venv/bin/python predict_melbourne.py experiments/output/melbourne_model.npz \
@@ -71,8 +74,9 @@ prediction with the same feature names used to train the model:
 ```
 
 Use `--model-path /path/to/model.npz` with the training command to choose a
-different artifact location. The artifact can be loaded with
-`neural_network_artifact.load_model_artifact` for prediction from Python.
+different artifact location. The model implementation and artifact/preprocessing helpers live under
+`neural-network/`. To import the artifact helper in a Python script, add that
+directory to `PYTHONPATH` (for example, `PYTHONPATH=neural-network`).
 
 Useful options include `--epochs`, `--hidden`, `--learning-rate`,
 `--batch-size`, `--regularization`, `--seed`, and `--output`.
@@ -86,17 +90,44 @@ Run tests:
 The Flask API provides:
 
 - `POST /api/neural-network/train`
+- `POST /api/neural-network/configure`
+- `POST /api/neural-network/dataset`
+- `POST /api/neural-network/dataset/from-csv`
+- `POST /api/neural-network/step-trace`
 - `POST /api/neural-network/predict`
 - `POST /api/neural-network/evaluate`
 - `GET /api/neural-network/loss`
 - `GET /api/neural-network/hessian`
+- `POST /api/neural-network/export`
+- `GET /api/neural-network/models`
+- `GET /api/neural-network/models/<model_id>`
+- `GET /api/neural-network/models/<model_id>/test-rows`
+- `POST /api/neural-network/models/<model_id>/predict`
+- `POST /api/neural-network/models/<model_id>/evaluate`
 - `POST /api/neural-network/mdn`
 
 The React route `/neural-network` provides feature selection, training
 configuration, loss, actual-versus-predicted plots, and test metrics.
-Bayesian neural-network treatment from Bishop section 5.7 is intentionally
-not implemented in this stage.
- 
+For the built-in Melbourne CSV, it supports selecting any numeric input
+columns, one or more numeric target columns, and an exact training-row count;
+remaining eligible rows are divided between validation and test.
+The `/neural-network/multidimensional` route configures arbitrary network
+architectures and task types. Its Melbourne CSV mode lets users choose numeric
+input/target columns and an exact training-row count; generated data remains
+available for classification demonstrations. It visualizes layer activations,
+input and hidden-activation Jacobians, Hessian curvature approximations, and
+SGD, Momentum, and Adam updates. Requesting `paradigm: "bayesian"` in a step trace
+also returns a Laplace predictive covariance estimate. Export saves the
+versioned `.npz` model (including its held-out test split) in the project
+`modles/` directory and still downloads a ZIP with an inference example. The
+export response includes the saved identifier in its `X-Model-Id` header.
+Docker Compose mounts this directory into the backend container so exported
+models persist on the host. The `/neural-network/test` page lists saved
+artifacts and tests them through the saved-model APIs.
+On the test page, selecting a held-out row fills the exact saved feature fields
+and shows its known target values; after prediction, the page calculates the
+per-target prediction error against those answers.
+
 >python3 bayes_prediction.py or python3 poly_prediction.py
 
 ## Google AI Studio API key setup

@@ -1,12 +1,17 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
 import {
   Box,
   Button,
   Checkbox,
-  FormControlLabel,
+  FormControl,
   Grid,
+  InputLabel,
+  ListItemText,
   MenuItem,
+  OutlinedInput,
   Paper,
+  Select,
   TextField,
   Typography,
 } from "@mui/material";
@@ -23,47 +28,74 @@ import {
   YAxis,
 } from "recharts";
 
-const FEATURE_NAMES = [
-  "Rooms",
-  "Distance",
-  "Bedroom2",
-  "Bathroom",
-  "Car",
-  "Landsize",
-  "BuildingArea",
-  "YearBuilt",
-  "Propertycount",
-];
+interface TargetMetrics {
+  mse: number;
+  rmse: number;
+  mae: number;
+  r2: number;
+}
 
 interface TrainingResponse {
+  targets: string[];
+  training_rows: number;
+  validation_rows: number;
+  test_rows_count: number;
   hidden_units: number;
   epochs: number;
   learning_rate: number;
   regularization: number;
   training_loss: number[];
   validation_loss: number[];
-  metrics: { mse: number; rmse: number; mae: number; r2: number };
+  metrics: TargetMetrics;
+  metrics_by_target: Record<string, TargetMetrics>;
   predictions: Array<{ actual: number; predicted: number; residual: number }>;
-  test_rows: Array<{
+  predictions_by_target: Record<
+    string,
+    Array<{ actual: number; predicted: number; residual: number }>
+  >;
+  test_rows?: Array<{
     row_number: number;
     feature_values: Record<string, number | null>;
     actual: number;
     predicted: number;
     error: number;
     absolute_error: number;
+    actual_by_target: Record<string, number>;
+    predicted_by_target: Record<string, number>;
   }>;
 }
 
-const formatPrice = (value: number, showSign = false) =>
-  new Intl.NumberFormat("en-AU", {
-    style: "currency",
-    currency: "AUD",
-    maximumFractionDigits: 0,
-    ...(showSign ? { signDisplay: "always" as const } : {}),
-  }).format(value);
+interface DatasetOptions {
+  features: string[];
+  targets: string[];
+  default_features: string[];
+  default_targets: string[];
+  total_rows: number;
+  max_train_rows: number;
+}
+
+const formatTargetValue = (value: number, target: string, showSign = false) =>
+  target === "Price"
+    ? new Intl.NumberFormat("en-AU", {
+        style: "currency",
+        currency: "AUD",
+        maximumFractionDigits: 0,
+        ...(showSign ? { signDisplay: "always" as const } : {}),
+      }).format(value)
+    : new Intl.NumberFormat("en-AU", {
+        maximumFractionDigits: 3,
+        ...(showSign ? { signDisplay: "always" as const } : {}),
+      }).format(value);
 
 export default function NeuralNetworkPage() {
-  const [features, setFeatures] = useState(FEATURE_NAMES);
+  const [featureOptions, setFeatureOptions] = useState<string[]>([]);
+  const [targetOptions, setTargetOptions] = useState<string[]>([]);
+  const [features, setFeatures] = useState<string[]>([]);
+  const [targets, setTargets] = useState<string[]>([]);
+  const [totalRows, setTotalRows] = useState(0);
+  const [maxTrainRows, setMaxTrainRows] = useState(0);
+  const [trainingRows, setTrainingRows] = useState(0);
+  const [reportTarget, setReportTarget] = useState("");
   const [hiddenUnits, setHiddenUnits] = useState(10);
   const [learningRate, setLearningRate] = useState(0.01);
   const [epochs, setEpochs] = useState(300);
@@ -73,13 +105,65 @@ export default function NeuralNetworkPage() {
   const [result, setResult] = useState<TrainingResponse | null>(null);
   const [selectedRowNumber, setSelectedRowNumber] = useState<number | "">("");
 
-  const toggleFeature = (feature: string) => {
-    setFeatures((current) =>
-      current.includes(feature)
-        ? current.filter((item) => item !== feature)
-        : [...current, feature],
-    );
-  };
+  useEffect(() => {
+    let active = true;
+    fetch("/api/neural-network/features")
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Could not load dataset columns.");
+        return body as DatasetOptions;
+      })
+      .then((options) => {
+        if (!active) return;
+        const defaults = options.default_targets;
+        setFeatureOptions(options.features);
+        setTargetOptions(options.targets);
+        setFeatures(options.default_features);
+        setTargets(defaults);
+        setReportTarget(defaults[0] ?? "");
+        setTotalRows(options.total_rows);
+        setMaxTrainRows(options.max_train_rows);
+        setTrainingRows(Math.max(1, Math.floor(options.max_train_rows * 0.7)));
+      })
+      .catch((caught: unknown) => {
+        if (active) {
+          setError(caught instanceof Error ? caught.message : "Could not load dataset columns.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (targets.length === 0) return;
+    let active = true;
+    const query = new URLSearchParams();
+    targets.forEach((target) => query.append("targets", target));
+    fetch(`/api/neural-network/features?${query.toString()}`)
+      .then(async (response) => {
+        const body = await response.json();
+        if (!response.ok) throw new Error(body.error || "Could not inspect target rows.");
+        return body as DatasetOptions;
+      })
+      .then((options) => {
+        if (!active) return;
+        setMaxTrainRows(options.max_train_rows);
+        setTrainingRows((current) =>
+          current === 0
+            ? Math.max(1, Math.floor(options.max_train_rows * 0.7))
+            : Math.min(current, options.max_train_rows),
+        );
+      })
+      .catch((caught: unknown) => {
+        if (active) {
+          setError(caught instanceof Error ? caught.message : "Could not inspect target rows.");
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [targets]);
 
   const train = async () => {
     setLoading(true);
@@ -90,6 +174,8 @@ export default function NeuralNetworkPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           features,
+          targets,
+          train_rows: trainingRows,
           hidden_units: hiddenUnits,
           learning_rate: learningRate,
           epochs,
@@ -99,8 +185,14 @@ export default function NeuralNetworkPage() {
       });
       const body = await response.json();
       if (!response.ok) throw new Error(body.error || "Training failed.");
+      if (!Array.isArray(body.test_rows)) {
+        throw new Error(
+          "Training returned an unexpected response. Please retry the Melbourne training request.",
+        );
+      }
       setResult(body);
       setSelectedRowNumber(body.test_rows[0]?.row_number ?? "");
+      setReportTarget(body.targets[0] ?? "");
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Training failed.");
     } finally {
@@ -113,32 +205,120 @@ export default function NeuralNetworkPage() {
     training: value,
     validation: result.validation_loss[index],
   }));
-  const selectedTestRow = result?.test_rows.find(
+  const selectedTestRow = result?.test_rows?.find(
     (row) => row.row_number === selectedRowNumber,
   );
+  const selectedMetrics = result
+    ? result.metrics_by_target[reportTarget] ?? result.metrics
+    : null;
+  const selectedPredictions = result
+    ? result.predictions_by_target[reportTarget] ?? result.predictions
+    : [];
+  const selectedActual = selectedTestRow
+    ? selectedTestRow.actual_by_target[reportTarget] ?? selectedTestRow.actual
+    : 0;
+  const selectedPrediction = selectedTestRow
+    ? selectedTestRow.predicted_by_target[reportTarget] ?? selectedTestRow.predicted
+    : 0;
+  const selectedError = selectedPrediction - selectedActual;
 
   return (
     <Box sx={{ p: 3, pt: 10 }}>
       <Typography variant="h4" gutterBottom>
         Bishop Chapter 5 Neural Network
       </Typography>
+      <Button
+        component={Link}
+        to="/neural-network/multidimensional"
+        variant="outlined"
+        sx={{ mb: 2, mr: 1 }}
+      >
+        Open multidimensional studio
+      </Button>
+      <Button
+        component={Link}
+        to="/neural-network/test"
+        variant="outlined"
+        sx={{ mb: 2 }}
+      >
+        Test trained model
+      </Button>
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}>
           <Paper sx={{ p: 2 }}>
-            <Typography variant="h6">Features</Typography>
-            {FEATURE_NAMES.map((feature) => (
-              <FormControlLabel
-                key={feature}
-                control={
-                  <Checkbox
-                    checked={features.includes(feature)}
-                    onChange={() => toggleFeature(feature)}
-                  />
-                }
-                label={feature}
-              />
-            ))}
+            <Typography variant="h6">Choose training data columns</Typography>
+            <Typography variant="body2" color="text.secondary" sx={{ mb: 1 }}>
+              This CSV has {totalRows.toLocaleString()} rows. Select numeric columns for
+              inputs and one or more output targets.
+            </Typography>
+            <FormControl fullWidth margin="dense">
+              <InputLabel id="training-features-label">Input features</InputLabel>
+              <Select
+                labelId="training-features-label"
+                multiple
+                value={features}
+                onChange={(event) => {
+                  const selected = typeof event.target.value === "string"
+                    ? event.target.value.split(",")
+                    : event.target.value;
+                  setFeatures(selected);
+                  setTargets((current) => current.filter((target) => !selected.includes(target)));
+                  setResult(null);
+                }}
+                input={<OutlinedInput label="Input features" />}
+                renderValue={(selected) => selected.join(", ")}
+              >
+                {featureOptions
+                  .filter((feature) => !targets.includes(feature))
+                  .map((feature) => (
+                    <MenuItem key={feature} value={feature}>
+                      <Checkbox checked={features.includes(feature)} />
+                      <ListItemText primary={feature} />
+                    </MenuItem>
+                  ))}
+              </Select>
+            </FormControl>
+            <FormControl fullWidth margin="dense">
+              <InputLabel id="training-targets-label">Target columns</InputLabel>
+              <Select
+                labelId="training-targets-label"
+                multiple
+                value={targets}
+                onChange={(event) => {
+                  const selected = typeof event.target.value === "string"
+                    ? event.target.value.split(",")
+                    : event.target.value;
+                  setTargets(selected);
+                  setFeatures((current) => current.filter((feature) => !selected.includes(feature)));
+                  setReportTarget(selected[0] ?? "");
+                  setResult(null);
+                }}
+                input={<OutlinedInput label="Target columns" />}
+                renderValue={(selected) => selected.join(", ")}
+              >
+                {targetOptions
+                  .filter((target) => !features.includes(target))
+                  .map((target) => (
+                    <MenuItem key={target} value={target}>
+                      <Checkbox checked={targets.includes(target)} />
+                      <ListItemText primary={target} />
+                    </MenuItem>
+                  ))}
+              </Select>
+            </FormControl>
+            <TextField
+              fullWidth
+              margin="dense"
+              label="Rows used for training"
+              type="number"
+              value={trainingRows}
+              onChange={(event) => {
+                setTrainingRows(Number(event.target.value));
+                setResult(null);
+              }}
+              helperText={`Choose 1–${maxTrainRows.toLocaleString()} training rows. The remaining eligible rows are split evenly between validation and test.`}
+            />
             <TextField
               fullWidth
               margin="dense"
@@ -175,7 +355,14 @@ export default function NeuralNetworkPage() {
               fullWidth
               variant="contained"
               sx={{ mt: 2 }}
-              disabled={loading || features.length === 0}
+              disabled={
+                loading ||
+                featureOptions.length === 0 ||
+                features.length === 0 ||
+                targets.length === 0 ||
+                trainingRows < 1 ||
+                trainingRows > maxTrainRows
+              }
               onClick={train}
             >
               {loading ? "Training..." : "Train model"}
@@ -189,11 +376,29 @@ export default function NeuralNetworkPage() {
             <Grid container spacing={2}>
               <Grid size={12}>
                 <Paper sx={{ p: 2 }}>
-                  <Typography variant="h6">Inspect a held-out test row</Typography>
-                  <Typography color="text.secondary" sx={{ mb: 1 }}>
-                    These rows were not used to train the model. Compare the
-                    known price with the model's prediction.
+                  <Typography variant="h6">
+                    Inspect a held-out test row · {reportTarget}
                   </Typography>
+                  <Typography color="text.secondary" sx={{ mb: 1 }}>
+                    Training used {result.training_rows.toLocaleString()} rows;
+                    {" "}{result.validation_rows.toLocaleString()} more were used for
+                    validation and {result.test_rows_count.toLocaleString()} for testing.
+                    Select a held-out row to compare its actual and predicted target.
+                  </Typography>
+                  {result.targets.length > 1 && (
+                    <TextField
+                      select
+                      fullWidth
+                      label="Target to inspect"
+                      value={reportTarget}
+                      onChange={(event) => setReportTarget(event.target.value)}
+                      sx={{ mb: 1 }}
+                    >
+                      {result.targets.map((target) => (
+                        <MenuItem key={target} value={target}>{target}</MenuItem>
+                      ))}
+                    </TextField>
+                  )}
                   <TextField
                     select
                     fullWidth
@@ -203,9 +408,13 @@ export default function NeuralNetworkPage() {
                       setSelectedRowNumber(Number(event.target.value))
                     }
                   >
-                    {result.test_rows.map((row) => (
+                    {(result.test_rows ?? []).map((row) => (
                       <MenuItem key={row.row_number} value={row.row_number}>
-                        Row {row.row_number} — actual {formatPrice(row.actual)}
+                        Row {row.row_number} — actual{" "}
+                        {formatTargetValue(
+                          row.actual_by_target[reportTarget] ?? row.actual,
+                          reportTarget,
+                        )}
                       </MenuItem>
                     ))}
                   </TextField>
@@ -214,23 +423,29 @@ export default function NeuralNetworkPage() {
                       <Grid container spacing={1} sx={{ mt: 1 }}>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                           <Paper variant="outlined" sx={{ p: 1.5 }}>
-                            Actual price: {formatPrice(selectedTestRow.actual)}
+                            Actual {reportTarget}:{" "}
+                            {formatTargetValue(selectedActual, reportTarget)}
                           </Paper>
                         </Grid>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                           <Paper variant="outlined" sx={{ p: 1.5 }}>
-                            Predicted price: {formatPrice(selectedTestRow.predicted)}
+                            Predicted {reportTarget}:{" "}
+                            {formatTargetValue(selectedPrediction, reportTarget)}
                           </Paper>
                         </Grid>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                           <Paper variant="outlined" sx={{ p: 1.5 }}>
-                            Absolute error: {formatPrice(selectedTestRow.absolute_error)}
+                            Absolute error:{" "}
+                            {formatTargetValue(Math.abs(selectedError), reportTarget)}
                           </Paper>
                         </Grid>
                         <Grid size={{ xs: 12, sm: 6, md: 3 }}>
                           <Paper variant="outlined" sx={{ p: 1.5 }}>
-                            Error (predicted - actual):{" "}
-                            {formatPrice(selectedTestRow.error, true)}
+                            Error (predicted - actual): {formatTargetValue(
+                              selectedError,
+                              reportTarget,
+                              true,
+                            )}
                           </Paper>
                         </Grid>
                       </Grid>
@@ -261,24 +476,28 @@ export default function NeuralNetworkPage() {
                 </Paper>
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
-                <Paper sx={{ p: 2 }}>RMSE: AUD {result.metrics.rmse.toLocaleString()}</Paper>
+                <Paper sx={{ p: 2 }}>
+                  {reportTarget} RMSE: {selectedMetrics?.rmse.toLocaleString()}
+                </Paper>
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
-                <Paper sx={{ p: 2 }}>MAE: AUD {result.metrics.mae.toLocaleString()}</Paper>
+                <Paper sx={{ p: 2 }}>
+                  {reportTarget} MAE: {selectedMetrics?.mae.toLocaleString()}
+                </Paper>
               </Grid>
               <Grid size={{ xs: 12, sm: 4 }}>
-                <Paper sx={{ p: 2 }}>R²: {result.metrics.r2.toFixed(3)}</Paper>
+                <Paper sx={{ p: 2 }}>R²: {selectedMetrics?.r2.toFixed(3)}</Paper>
               </Grid>
               <Grid size={12}>
                 <Paper sx={{ p: 2 }}>
-                  <Typography variant="h6">Predicted vs actual</Typography>
+                  <Typography variant="h6">Predicted vs actual: {reportTarget}</Typography>
                   <ResponsiveContainer width="100%" height={300}>
                     <ScatterChart>
                       <CartesianGrid />
                       <XAxis type="number" dataKey="actual" name="Actual" />
                       <YAxis type="number" dataKey="predicted" name="Predicted" />
                       <Tooltip />
-                      <Scatter name="Price" data={result.predictions} fill="#1976d2" />
+                      <Scatter name={reportTarget} data={selectedPredictions} fill="#1976d2" />
                     </ScatterChart>
                   </ResponsiveContainer>
                 </Paper>

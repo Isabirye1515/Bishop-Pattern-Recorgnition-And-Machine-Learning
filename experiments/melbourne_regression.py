@@ -14,6 +14,7 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+sys.path.insert(0, str(ROOT / "neural-network"))
 
 from bishop_neural_network import BishopNeuralNetwork
 from hessian import analyze_hessian, numerical_hessian

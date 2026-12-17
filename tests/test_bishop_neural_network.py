@@ -52,6 +52,88 @@ def test_gradient_check_passes():
     assert float(np.max(relative)) < 2e-4
 
 
+def test_deep_multi_output_regression_gradient_and_jacobian():
+    rng = np.random.default_rng(12)
+    X = rng.normal(size=(6, 3))
+    y = rng.normal(size=(6, 2))
+    model = BishopNeuralNetwork(
+        input_size=3,
+        architecture=[3, 5, 4, 2],
+        random_seed=8,
+        regularization=0.02,
+    )
+    predictions, cache = model.forward(X)
+    assert predictions.shape == (6, 2)
+    assert cache["activations"][2].shape == (6, 4)
+    analytical = model.analytical_gradient(X, y)
+    numerical = numerical_gradient(model, X, y, epsilon=1e-6)
+    assert float(np.max(relative_gradient_errors(analytical, numerical))) < 3e-4
+
+    jacobian = model.input_jacobian(X[:1])
+    assert jacobian.shape == (1, 2, 3)
+    epsilon = 1e-6
+    expected = np.empty((2, 3))
+    for feature in range(3):
+        plus, minus = X[:1].copy(), X[:1].copy()
+        plus[0, feature] += epsilon
+        minus[0, feature] -= epsilon
+        expected[:, feature] = (
+            model.predict(plus)[0] - model.predict(minus)[0]
+        ) / (2 * epsilon)
+    np.testing.assert_allclose(jacobian[0], expected, atol=2e-5, rtol=2e-4)
+    assert model.output_jacobian_wrt_activation(X[:1], 1).shape == (1, 2, 5)
+    first_layer_jacobian = model.first_hidden_weight_jacobian(X[:1])
+    assert first_layer_jacobian.shape == (1, 5, 15)
+    original = model.flatten_parameters()
+    plus, minus = original.copy(), original.copy()
+    plus[0] += epsilon
+    minus[0] -= epsilon
+    model.set_parameters(plus)
+    z_plus = model.forward(X[:1])[1]["Z1"][0, 0]
+    model.set_parameters(minus)
+    z_minus = model.forward(X[:1])[1]["Z1"][0, 0]
+    model.set_parameters(original)
+    np.testing.assert_allclose(
+        first_layer_jacobian[0, 0, 0],
+        (z_plus - z_minus) / (2 * epsilon),
+        atol=2e-5,
+        rtol=2e-4,
+    )
+
+
+def test_multiclass_softmax_cross_entropy_gradient():
+    rng = np.random.default_rng(14)
+    X = rng.normal(size=(7, 3))
+    labels = np.array([0, 2, 1, 0, 2, 2, 1])
+    model = BishopNeuralNetwork(
+        input_size=3,
+        architecture=[3, 4, 3],
+        task_type="multiclass",
+        random_seed=5,
+    )
+    prediction = model.predict(X)
+    np.testing.assert_allclose(np.sum(prediction, axis=1), 1.0, atol=1e-12)
+    analytical = model.analytical_gradient(X, labels)
+    numerical = numerical_gradient(model, X, labels, epsilon=1e-6)
+    assert float(np.max(relative_gradient_errors(analytical, numerical))) < 3e-4
+
+
+def test_multilabel_outputs_and_validation():
+    X = np.array([[0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
+    targets = np.array([[0.0, 1.0], [1.0, 0.0], [1.0, 1.0]])
+    model = BishopNeuralNetwork(
+        input_size=2,
+        architecture=[2, 3, 2],
+        task_type="multilabel",
+        random_seed=2,
+    )
+    model.fit(X, targets, epochs=3)
+    assert model.predict(X).shape == (3, 2)
+    assert np.isfinite(model.evaluate(X, targets)["accuracy"])
+    with np.testing.assert_raises_regex(ValueError, "between 0 and 1"):
+        model.fit(X, targets * 2, epochs=1)
+
+
 def test_training_loss_decreases_on_deterministic_data():
     X = np.linspace(-1.0, 1.0, 40).reshape(-1, 1)
     y = (X ** 3).reshape(-1)
@@ -104,6 +186,46 @@ def test_saved_model_artifact_preserves_predictions_and_preprocessing(tmp_path):
     np.testing.assert_allclose(actual, expected)
     assert metadata["feature_names"] == ["Rooms", "Distance"]
     assert metadata["target_name"] == "Price"
+
+
+def test_multidimensional_artifact_preserves_architecture_and_targets(tmp_path):
+    frame = pd.DataFrame({
+        "x1": [0.0, 1.0, 2.0, 3.0],
+        "x2": [1.0, 0.0, 1.0, 0.0],
+        "y1": [2.0, 4.0, 6.0, 8.0],
+        "y2": [3.0, 2.0, 5.0, 4.0],
+    })
+    preprocessor = StandardPreprocessor(
+        ["x1", "x2"], ["y1", "y2"]
+    ).fit(frame)
+    X = preprocessor.transform_features(frame)
+    model = BishopNeuralNetwork(
+        input_size=2,
+        architecture=[2, 4, 3, 2],
+        random_seed=11,
+    )
+    model.fit(
+        X,
+        preprocessor.transform_target(frame[["y1", "y2"]]),
+        epochs=2,
+    )
+    expected = model.predict(X)
+
+    artifact_path = save_model_artifact(
+        tmp_path / "multi_output.npz", model, preprocessor
+    )
+    loaded_model, loaded_preprocessor, metadata = load_model_artifact(artifact_path)
+    actual = loaded_model.predict(
+        loaded_preprocessor.transform_features(frame)
+    )
+    np.testing.assert_allclose(actual, expected)
+    assert metadata["architecture"] == [2, 4, 3, 2]
+    np.testing.assert_array_equal(
+        loaded_preprocessor.inverse_transform_target(
+            loaded_preprocessor.transform_target(frame[["y1", "y2"]])
+        ),
+        frame[["y1", "y2"]].to_numpy(),
+    )
 
 
 def test_numerical_hessian_is_symmetric():

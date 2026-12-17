@@ -15,7 +15,7 @@ def numerical_gradient(
 ) -> np.ndarray:
     original = model.flatten_parameters()
     numerical = np.zeros_like(original)
-    y = np.asarray(y, dtype=float).reshape(-1, 1)
+    y = np.asarray(y, dtype=float)
 
     for index in range(original.size):
         plus = original.copy()

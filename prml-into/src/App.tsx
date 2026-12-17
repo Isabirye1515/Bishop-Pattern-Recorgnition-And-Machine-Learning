@@ -13,6 +13,8 @@ import StatsPage from './components/graphs/binomialGraph';
 import MultinomialGraph from './components/graphs/multinomialGraph';
 import DistributionExplorer from './components/graphs/guassian';
 import NeuralNetworkPage from './components/graphs/neuralNetwork';
+import MultiDimensionalNetworkStudio from './components/graphs/MultiDimensionalNetworkStudio';
+import NeuralNetworkTestPage from './components/graphs/NeuralNetworkTestPage';
 import ChapterWorkspace from './components/ChapterWorkspace';
 
 function App() {
@@ -45,6 +47,8 @@ function App() {
         <Route path = "/multinomial" element = {<MultinomialGraph/>}/>
         <Route path = "/guassian" element = {<DistributionExplorer />}/>
         <Route path="/neural-network" element={<NeuralNetworkPage />} />
+        <Route path="/neural-network/multidimensional" element={<MultiDimensionalNetworkStudio />} />
+        <Route path="/neural-network/test" element={<NeuralNetworkTestPage />} />
         
       </Routes>
       </>

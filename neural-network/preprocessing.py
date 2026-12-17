@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Iterable
+from typing import Iterable, Sequence, Tuple
 
 import numpy as np
 import pandas as pd
@@ -22,12 +22,21 @@ DEFAULT_FEATURES = [
 
 
 class StandardPreprocessor:
-    def __init__(self, feature_names: Iterable[str]) -> None:
+    def __init__(
+        self,
+        feature_names: Iterable[str],
+        target_names: str | Iterable[str] = "Price",
+    ) -> None:
         self.feature_names = list(feature_names)
+        self.target_names = (
+            [target_names] if isinstance(target_names, str) else list(target_names)
+        )
+        if not self.target_names:
+            raise ValueError("At least one target name is required.")
         self.feature_means: np.ndarray | None = None
         self.feature_stds: np.ndarray | None = None
-        self.target_mean = 0.0
-        self.target_std = 1.0
+        self.target_mean: float | np.ndarray = 0.0
+        self.target_std: float | np.ndarray = 1.0
 
     def fit(self, frame: pd.DataFrame) -> "StandardPreprocessor":
         X = frame[self.feature_names].apply(pd.to_numeric, errors="coerce")
@@ -41,11 +50,19 @@ class StandardPreprocessor:
             self.feature_stds,
             1.0,
         )
-        target = pd.to_numeric(frame["Price"], errors="coerce").to_numpy(dtype=float)
-        target = target[np.isfinite(target)]
-        self.target_mean = float(np.mean(target))
-        std = float(np.std(target))
-        self.target_std = std if np.isfinite(std) and std > 1e-12 else 1.0
+        target_frame = frame[self.target_names].apply(pd.to_numeric, errors="coerce")
+        target_frame = target_frame.replace([np.inf, -np.inf], np.nan)
+        target_frame = target_frame.fillna(target_frame.median()).fillna(0.0)
+        target = target_frame.to_numpy(dtype=float)
+        means = np.mean(target, axis=0)
+        stds = np.std(target, axis=0)
+        stds = np.where(np.isfinite(stds) & (stds > 1e-12), stds, 1.0)
+        if len(self.target_names) == 1:
+            self.target_mean = float(means[0])
+            self.target_std = float(stds[0])
+        else:
+            self.target_mean = means
+            self.target_std = stds
         return self
 
     def transform_features(self, frame: pd.DataFrame) -> np.ndarray:
@@ -59,13 +76,30 @@ class StandardPreprocessor:
         values = X.to_numpy(dtype=float)
         return (values - self.feature_means) / self.feature_stds
 
-    def transform_target(self, target: Iterable[float]) -> np.ndarray:
-        values = np.asarray(list(target), dtype=float).reshape(-1, 1)
+    def transform_target(self, target: Iterable[float] | np.ndarray) -> np.ndarray:
+        values = np.asarray(target, dtype=float)
+        if values.ndim == 1:
+            values = values.reshape(-1, 1)
+        if values.ndim != 2 or values.shape[1] != len(self.target_names):
+            raise ValueError(
+                f"Targets must have shape (N, {len(self.target_names)}); "
+                f"received {values.shape}."
+            )
         return (values - self.target_mean) / self.target_std
 
-    def inverse_transform_target(self, target: Iterable[float]) -> np.ndarray:
-        values = np.asarray(list(target), dtype=float).reshape(-1)
-        return values * self.target_std + self.target_mean
+    def inverse_transform_target(
+        self, target: Iterable[float] | np.ndarray
+    ) -> np.ndarray:
+        values = np.asarray(target, dtype=float)
+        if values.ndim == 1:
+            values = values.reshape(-1, 1)
+        if values.ndim != 2 or values.shape[1] != len(self.target_names):
+            raise ValueError(
+                f"Targets must have shape (N, {len(self.target_names)}); "
+                f"received {values.shape}."
+            )
+        restored = values * self.target_std + self.target_mean
+        return restored.reshape(-1) if len(self.target_names) == 1 else restored
 
 
 def train_validation_test_split(

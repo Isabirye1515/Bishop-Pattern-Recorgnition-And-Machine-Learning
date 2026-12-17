@@ -7,6 +7,8 @@ services:
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       GOOGLE_API_KEY: ${GOOGLE_API_KEY:-}
       GUNICORN_TIMEOUT: ${GUNICORN_TIMEOUT:-300}
+    volumes:
+      - ./modles:/app/modles
 
   frontend:
     build: ./prml-into
@@ -14,6 +16,9 @@ services:
       - "5173:5173"
     volumes:
       - ./prml-into:/app
-      - ./prml-into/node_modules:/app/node_modules
+      - frontend_node_modules:/app/node_modules
     depends_on:
       - backend
+
+volumes:
+  frontend_node_modules:

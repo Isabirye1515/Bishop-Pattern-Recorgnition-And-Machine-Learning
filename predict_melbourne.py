@@ -4,9 +4,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+NEURAL_NETWORK_DIR = Path(__file__).resolve().parent / "neural-network"
+if str(NEURAL_NETWORK_DIR) not in sys.path:
+    sys.path.insert(0, str(NEURAL_NETWORK_DIR))
 
 from neural_network_artifact import load_model_artifact
 
@@ -29,14 +35,33 @@ def main() -> None:
         parser.error(f"Missing features required by this model: {missing}")
 
     frame = pd.DataFrame([values])
-    standardized = model.predict(preprocessor.transform_features(frame)).reshape(-1)
-    prediction = preprocessor.inverse_transform_target(standardized)[0]
-    if not np.isfinite(prediction):
+    probabilities = model.predict(preprocessor.transform_features(frame))
+    if not np.isfinite(probabilities).all():
         raise ValueError("Model produced a non-finite prediction.")
-    print(json.dumps({
-        "target": metadata["target_name"],
-        "prediction": float(prediction),
-    }))
+    if model.task_type == "regression":
+        prediction = preprocessor.inverse_transform_target(probabilities)[0]
+        result = {
+            "target": metadata["target_name"],
+            "prediction": (
+                float(prediction[0]) if np.ndim(prediction) else float(prediction)
+            ) if np.asarray(prediction).size == 1 else np.asarray(prediction).tolist(),
+        }
+    elif model.task_type == "multiclass_classification":
+        result = {
+            "probabilities": probabilities[0].tolist(),
+            "predicted_class": int(np.argmax(probabilities[0])),
+        }
+    elif model.task_type == "binary_classification":
+        result = {
+            "probability": float(probabilities[0, 0]),
+            "predicted_class": int(probabilities[0, 0] >= 0.5),
+        }
+    else:
+        result = {
+            "probabilities": probabilities[0].tolist(),
+            "predicted_labels": (probabilities[0] >= 0.5).astype(int).tolist(),
+        }
+    print(json.dumps(result))
 
 
 if __name__ == "__main__":

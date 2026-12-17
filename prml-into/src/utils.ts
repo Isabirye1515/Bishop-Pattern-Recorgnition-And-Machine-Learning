@@ -126,13 +126,20 @@ export const Chapters:Chapter[] = [
   { name: "Combining Models", number: 14, description: "Committees, boosting, and model combination", link: "/learn" }
 ]
 
-const endpoint = "api/houses";
+const endpoint = "/api/houses";
 
 export const getHouses = async (): Promise<MelbourneHouse[]> => {
   const response = await fetch(endpoint);
 
   if (!response.ok) {
     throw new Error(`HTTP error: ${response.status}`);
+  }
+
+  const contentType = response.headers.get("content-type");
+  if (!contentType?.includes("application/json")) {
+    throw new Error(
+      `Expected JSON from ${endpoint}, received ${contentType ?? "an unknown content type"}.`,
+    );
   }
 
   const data: MelbourneHouse[] = await response.json();
