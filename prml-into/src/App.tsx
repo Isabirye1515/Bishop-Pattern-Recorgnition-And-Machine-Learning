@@ -15,7 +15,12 @@ import DistributionExplorer from './components/graphs/guassian';
 import NeuralNetworkPage from './components/graphs/neuralNetwork';
 import MultiDimensionalNetworkStudio from './components/graphs/MultiDimensionalNetworkStudio';
 import NeuralNetworkTestPage from './components/graphs/NeuralNetworkTestPage';
+import LinearModelsLanding from './components/graphs/LinearModelsLanding';
+import LinearModelStudio from './components/graphs/LinearModelStudio';
+import LinearModelTestPage from './components/graphs/LinearModelTestPage';
 import ChapterWorkspace from './components/ChapterWorkspace';
+import GraphicalModelsStudio from './components/graphs/GraphicalModelsStudio';
+import GraphicalModelTestPage from './components/graphs/GraphicalModelTestPage';
 
 function App() {
    const [houses, setHouses] = useState<MelbourneHouse[]>([]);
@@ -49,6 +54,11 @@ function App() {
         <Route path="/neural-network" element={<NeuralNetworkPage />} />
         <Route path="/neural-network/multidimensional" element={<MultiDimensionalNetworkStudio />} />
         <Route path="/neural-network/test" element={<NeuralNetworkTestPage />} />
+        <Route path="/linear-models" element={<LinearModelsLanding />} />
+        <Route path="/linear-models/:workflow" element={<LinearModelStudio />} />
+        <Route path="/linear-models/test" element={<LinearModelTestPage />} />
+        <Route path="/graphical-models" element={<GraphicalModelsStudio />} />
+        <Route path="/graphical-models/test" element={<GraphicalModelTestPage />} />
         
       </Routes>
       </>

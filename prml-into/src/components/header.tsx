@@ -246,6 +246,26 @@ const HeaderPage = () => {
           </Toolbar>
 
           <List>
+            <ListItemButton
+              component={RouterLink}
+              to="/graphical-models"
+              onClick={() => setDrawerOpen(false)}
+            >
+              <ListItemText
+                primary="Graphical Models Studio"
+                secondary="Bayesian networks and factor graphs"
+              />
+            </ListItemButton>
+            <ListItemButton
+              component={RouterLink}
+              to="/linear-models"
+              onClick={() => setDrawerOpen(false)}
+            >
+              <ListItemText
+                primary="Linear Models Studio"
+                secondary="Regression and classification"
+              />
+            </ListItemButton>
             {Chapters.map((chapter) => (
               <ChapterItem
                 key={chapter.number}

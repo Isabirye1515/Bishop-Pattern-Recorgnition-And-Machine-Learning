@@ -22,6 +22,7 @@ interface TutorChatProps {
   open: boolean;
   onClose: () => void;
   concept?: string;
+  studioContext?: string;
 }
 
 function splitMessage(text: string) {
@@ -33,6 +34,7 @@ export default function TutorChat({
   open,
   onClose,
   concept = "likelihood",
+  studioContext = "",
 }: TutorChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -64,6 +66,7 @@ export default function TutorChat({
         body: JSON.stringify({
           message: question,
           concept,
+          studio_context: studioContext,
           history: messages.slice(1).slice(-20).map((message) => ({
             role: message.role === "learner" ? "user" : "model",
             text: message.text,

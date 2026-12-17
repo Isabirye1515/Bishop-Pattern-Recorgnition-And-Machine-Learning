@@ -106,6 +106,70 @@ The Flask API provides:
 - `POST /api/neural-network/models/<model_id>/evaluate`
 - `POST /api/neural-network/mdn`
 
+The Linear Models Studio provides regression and binary/multiclass
+classification workflows at `/linear-models`. It uses NumPy implementations
+for least squares, gradient-based regression, ridge regularization, polynomial
+bases, logistic regression, and softmax classification. Linear model artifacts
+use a `lin-` identifier inside the shared `modles/` folder and preserve the
+selected feature/target order and preprocessing values.
+
+Linear model endpoints:
+
+- `GET /api/linear-models/features`
+- `POST /api/linear-models/configure`
+- `POST /api/linear-models/dataset`
+- `POST /api/linear-models/dataset/from-csv`
+- `POST /api/linear-models/train`
+- `POST /api/linear-models/step-trace`
+- `POST /api/linear-models/evaluate`
+- `POST /api/linear-models/export`
+- `GET /api/linear-models/models`
+- `GET /api/linear-models/models/<model_id>`
+- `GET /api/linear-models/models/<model_id>/test-rows`
+- `POST /api/linear-models/models/<model_id>/predict`
+- `POST /api/linear-models/models/<model_id>/evaluate`
+
+The Graphical Models Studio at `/graphical-models` loads
+`retail_sales_dataset.csv` by default. It excludes transaction/customer IDs from
+model features, preserves the raw numeric columns, reports missing and invalid
+values, derives optional month/weekday variables, and supports quantile or
+equal-width discretization of Age, Price per Unit, and Total Amount. A
+transaction-level identity check reports whether Total Amount equals Quantity
+times Price per Unit. The studio offers empirical probability exercises,
+leakage checks, manual Bayesian-network edges, greedy BIC structure search,
+smoothed CPD learning, and comparison of model predictions with observed
+frequencies. Learned dependencies are statistical descriptions, not causal
+claims.
+
+The discrete graphical-model core also supports Markov random fields and factor
+graphs with data-derived unary/pairwise potentials, exact variable elimination
+and partition functions, sum-product belief propagation, and log-domain
+max-sum messages. Raw numeric values are retained for inspection; hybrid and
+continuous-variable inference are future extensions. Exported graph definitions
+are saved as JSON artifacts in the shared `modles/` folder and can be queried on
+`/graphical-models/test`. The studio's tutor sends the selected graph and latest
+inference state to the existing Gemini-backed `/api/chat` endpoint as context.
+
+Graphical-model endpoints:
+
+- `GET /api/graphical-models/examples`
+- `POST /api/graphical-models/validate`
+- `POST /api/graphical-models/infer`
+- `POST /api/graphical-models/partition`
+- `POST /api/graphical-models/max-sum`
+- `POST /api/graphical-models/learn`
+- `GET /api/graphical-models/dataset`
+- `POST /api/graphical-models/dataset/prepare`
+- `POST /api/graphical-models/dataset/exercises`
+- `POST /api/graphical-models/dataset/learn`
+- `POST /api/graphical-models/dataset/structure-learn`
+- `POST /api/graphical-models/dataset/factor-model`
+- `POST /api/graphical-models/dataset/compare`
+- `POST /api/graphical-models/export`
+- `GET /api/graphical-models/models`
+- `GET /api/graphical-models/models/<model_id>`
+- `POST /api/graphical-models/models/<model_id>/infer`
+
 The React route `/neural-network` provides feature selection, training
 configuration, loss, actual-versus-predicted plots, and test metrics.
 For the built-in Melbourne CSV, it supports selecting any numeric input
