@@ -47,25 +47,6 @@ type KnowledgeChapter = {
   }>;
 };
 
-const chapterSource: Record<number, string> = {
-  1: `def polynomial_fit(x, t, degree):
-    coefficients = np.polyfit(x, t, degree)
-    model = np.poly1d(coefficients)
-    return model
-
-def squared_error(model, x, t):
-    residual = model(x) - t
-    return 0.5 * np.sum(residual ** 2)`,
-  2: `def gaussian_mle(x):
-    mu = np.mean(x)
-    sigma2 = np.mean((x - mu) ** 2)
-    return mu, sigma2
-
-def gaussian_density(x, mu, sigma2):
-    return (1 / np.sqrt(2 * np.pi * sigma2)
-            * np.exp(-(x - mu) ** 2 / (2 * sigma2)))`,
-};
-
 function lessonStatus(chapter: PrmlChapter) {
   if (chapter.phase === "implemented") return { label: "Implemented", color: "success" as const };
   if (chapter.phase === "partial") return { label: "In progress", color: "warning" as const };
@@ -159,11 +140,21 @@ export default function ChapterWorkspace() {
   };
 
   return (
-    <Box sx={{ minHeight: "100vh", bgcolor: "#f5f7fb", pt: 10, pb: 5 }}>
+    <Box sx={{ minHeight: "100vh", bgcolor: "transparent", pt: 11, pb: 6 }}>
       <Box sx={{ maxWidth: 1380, mx: "auto", px: { xs: 2, md: 3 } }}>
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, md: 3 }}>
-            <Card variant="outlined" sx={{ borderRadius: 3, position: { md: "sticky" }, top: 88 }}>
+            <Card
+              variant="outlined"
+              sx={{
+                borderRadius: 4,
+                position: { md: "sticky" },
+                top: 88,
+                overflow: "hidden",
+                boxShadow: "0 18px 45px rgba(30,41,59,0.08)",
+              }}
+            >
+              <Box sx={{ height: 5, background: "linear-gradient(90deg,#6366f1,#0ea5e9,#14b8a6)" }} />
               <CardContent>
                 <Typography variant="overline" color="text.secondary">PRML roadmap</Typography>
                 <Typography variant="h6" sx={{ fontWeight: 800, mb: 1 }}>14 chapters</Typography>
@@ -206,15 +197,30 @@ export default function ChapterWorkspace() {
           </Grid>
 
           <Grid size={{ xs: 12, md: 9 }}>
-            <Card variant="outlined" sx={{ borderRadius: 3, minHeight: 650 }}>
+            <Card
+              variant="outlined"
+              sx={{
+                borderRadius: 4,
+                minHeight: 650,
+                overflow: "hidden",
+                boxShadow: "0 22px 55px rgba(30,41,59,0.10)",
+                borderColor: "rgba(148,163,184,0.35)",
+              }}
+            >
               <Tabs
                 value={tab}
                 onChange={(_, value) => setTab(value)}
                 variant="scrollable"
                 scrollButtons="auto"
-                sx={{ px: 1, borderBottom: "1px solid", borderColor: "divider" }}
+                sx={{
+                  px: 1,
+                  borderBottom: "1px solid",
+                  borderColor: "divider",
+                  "& .MuiTab-root": { textTransform: "none", fontWeight: 700, minHeight: 64 },
+                  "& .Mui-selected": { color: "#4f46e5" },
+                }}
               >
-                {["Overview", "Lessons", "Theory", "Python lab", "Experiments", "Assessment"].map((label) => (
+                {["Overview", "Lessons", "Theory", "Experiments", "Assessment"].map((label) => (
                   <Tab key={label} label={label} />
                 ))}
               </Tabs>
@@ -371,8 +377,6 @@ export default function ChapterWorkspace() {
                               ) : null}
                               <Typography sx={{ mt: 1 }}>{selectedTopic.theory}</Typography>
                               <Divider sx={{ my: 2 }} />
-                              <Typography variant="subtitle2">Python lab</Typography>
-                              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{selectedTopic.python_lab}</Typography>
                               <Typography variant="subtitle2">Experiment</Typography>
                               <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{selectedTopic.experiment}</Typography>
                               <Typography variant="subtitle2">Assessment</Typography>
@@ -408,7 +412,7 @@ export default function ChapterWorkspace() {
                         <CardContent>
                           <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{topic.title}</Typography>
                           <Typography variant="body2" color="text.secondary">
-                            Open theory, Python lab, experiment, and assessment.
+                            Open theory, experiment, and assessment.
                           </Typography>
                         </CardContent>
                       </Card>
@@ -436,47 +440,6 @@ export default function ChapterWorkspace() {
                 )}
 
                 {tab === 3 && (
-                  <>
-                    <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Python implementation laboratory</Typography>
-                    {knowledgeChapter?.learning_topics?.length ? (
-                      knowledgeChapter.learning_topics.map((topic) => (
-                        <Card variant="outlined" sx={{ mb: 2 }} key={topic.id}>
-                          <CardContent>
-                            <Typography variant="h6">{topic.title}</Typography>
-                            <TextField
-                              fullWidth
-                              multiline
-                              minRows={3}
-                              value={topic.python_lab ?? ""}
-                              slotProps={{ htmlInput: { readOnly: true } }}
-                              sx={{ mt: 1, "& textarea": { fontFamily: "monospace", fontSize: 14 } }}
-                            />
-                          </CardContent>
-                        </Card>
-                      ))
-                    ) : chapterSource[chapter.id] ? (
-                      <>
-                        <Alert severity="info" sx={{ mb: 2 }}>
-                          This lesson uses a read-only first-principles example. Arbitrary Python is not executed inside the Flask process.
-                        </Alert>
-                        <TextField
-                          fullWidth
-                          multiline
-                          minRows={12}
-                          value={chapterSource[chapter.id]}
-                          slotProps={{ htmlInput: { readOnly: true } }}
-                          sx={{ "& textarea": { fontFamily: "monospace", fontSize: 14 } }}
-                        />
-                      </>
-                    ) : (
-                      <Alert severity="warning">
-                        A first-principles implementation is still planned for this chapter. Existing related laboratories remain available from the lesson list.
-                      </Alert>
-                    )}
-                  </>
-                )}
-
-                {tab === 4 && (
                   <>
                     <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Interactive experiments</Typography>
                     {knowledgeChapter?.learning_topics?.length ? (
@@ -514,7 +477,7 @@ export default function ChapterWorkspace() {
                   </>
                 )}
 
-                {tab === 5 && (
+                {tab === 4 && (
                   <>
                     <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Knowledge check</Typography>
                     {knowledgeChapter?.learning_topics?.length ? (

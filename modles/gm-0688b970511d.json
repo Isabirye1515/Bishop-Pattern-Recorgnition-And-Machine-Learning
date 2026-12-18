@@ -1,0 +1,1 @@
+{"name":"External test","type":"bayesian_network","variables":[{"name":"A","states":["off","on"]}],"edges":[],"factors":[{"variables":["A"],"values":[0.5,0.5]}]}

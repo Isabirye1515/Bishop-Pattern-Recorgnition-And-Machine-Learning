@@ -16,6 +16,7 @@ import {
   TextField,
   Typography,
 } from "@mui/material";
+import TutorChat from "./TutorChat";
 
 type Capability = {
   id: string;
@@ -31,6 +32,7 @@ type Route = {
   purpose: string;
   domain: string;
   route?: string;
+  required_inputs?: string[];
 };
 
 type Chapter = {
@@ -79,12 +81,14 @@ export default function IntelligenceWorkspace({
   context,
   path,
   navigate,
+  initialTab = 0,
 }: {
   open: boolean;
   onClose: () => void;
   context: string;
   path: string;
   navigate: (path: string) => void;
+  initialTab?: number;
 }) {
   const [tab, setTab] = React.useState(0);
   const [query, setQuery] = React.useState("");
@@ -99,6 +103,10 @@ export default function IntelligenceWorkspace({
   const [parameters, setParameters] = React.useState("{}");
   const [selectedCapability, setSelectedCapability] = React.useState("");
   const [execution, setExecution] = React.useState<Record<string, unknown> | null>(null);
+
+  React.useEffect(() => {
+    if (open) setTab(initialTab);
+  }, [open, initialTab]);
 
   React.useEffect(() => {
     if (!open) return;
@@ -162,11 +170,35 @@ export default function IntelligenceWorkspace({
   };
 
   return (
-    <Drawer anchor="right" open={open} onClose={onClose}>
-      <Box sx={{ width: { xs: "100vw", sm: 520 }, p: 2.5 }} role="region" aria-label="Repository intelligence">
+    <Drawer
+      anchor="right"
+      open={open}
+      onClose={onClose}
+      slotProps={{
+        paper: {
+          sx: {
+            width: { xs: "100vw", sm: 560 },
+            background: "linear-gradient(180deg,#ffffff 0%,#f8fafc 100%)",
+          },
+        },
+      }}
+    >
+      <Box
+        sx={{
+          width: "100%",
+          minHeight: "100%",
+          p: { xs: 2, sm: 2.5 },
+          backgroundImage: "radial-gradient(circle at 100% 0%,rgba(99,102,241,.12),transparent 22rem)",
+        }}
+        role="region"
+        aria-label="Repository intelligence"
+      >
         <Box sx={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
-          <Typography variant="h5">Repository Intelligence</Typography>
-          <Button onClick={onClose}>Close</Button>
+          <Box>
+            <Typography variant="overline" color="primary" sx={{ fontWeight: 800 }}>PRML assistant</Typography>
+            <Typography variant="h5" sx={{ fontWeight: 850 }}>Repository Intelligence</Typography>
+          </Box>
+          <Button variant="text" onClick={onClose}>Close</Button>
         </Box>
         <Stack direction="row" spacing={1} sx={{ mt: 1, mb: 2 }}>
           <Chip size="small" label={`Current: ${context}`} />
@@ -190,12 +222,19 @@ export default function IntelligenceWorkspace({
           value={tab}
           onChange={(_, value) => setTab(value)}
           variant="scrollable"
-          sx={{ mt: 2, borderBottom: 1, borderColor: "divider" }}
+          sx={{
+            mt: 2,
+            borderBottom: 1,
+            borderColor: "divider",
+            "& .MuiTab-root": { textTransform: "none", fontWeight: 700 },
+            "& .Mui-selected": { color: "primary.main" },
+          }}
         >
           <Tab label="Results" />
           <Tab label="Capabilities" />
           <Tab label="Learning graph" />
           <Tab label="Execute" />
+          <Tab label="Tutor" />
         </Tabs>
 
         {tab === 0 && (
@@ -211,7 +250,26 @@ export default function IntelligenceWorkspace({
                     onClose();
                   }}
                 >
-                  <ListItemText primary={route.name} secondary={`${route.domain}: ${route.purpose}`} />
+                  <ListItemText
+                    primary={route.name}
+                    secondary={
+                      <>
+                        <Typography component="span" variant="body2" color="text.secondary">
+                          {route.domain}: {route.purpose}
+                        </Typography>
+                        {route.required_inputs?.length ? (
+                          <Box component="span" sx={{ display: "block", mt: 0.75 }}>
+                            <Typography component="span" variant="caption" sx={{ fontWeight: 800 }}>
+                              Required input:
+                            </Typography>
+                            <Typography component="span" variant="caption" color="text.secondary">
+                              {" "}{route.required_inputs.join(" · ")}
+                            </Typography>
+                          </Box>
+                        ) : null}
+                      </>
+                    }
+                  />
                 </ListItemButton>
               ))}
             </List>
@@ -349,6 +407,17 @@ export default function IntelligenceWorkspace({
                 <pre style={{ margin: 0, whiteSpace: "pre-wrap" }}>{JSON.stringify(execution, null, 2)}</pre>
               </Alert>
             )}
+          </Box>
+        )}
+        {tab === 4 && (
+          <Box sx={{ mt: 2, height: 560, minHeight: 0, border: "1px solid", borderColor: "divider", borderRadius: 3, overflow: "hidden" }}>
+            <TutorChat
+              open
+              embedded
+              onClose={onClose}
+              concept={`Repository context: ${context} (${path})`}
+              studioContext={`Current page: ${path}`}
+            />
           </Box>
         )}
       </Box>

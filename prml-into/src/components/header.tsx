@@ -30,7 +30,6 @@ import {
 import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 
 import { Chapters, type Chapter } from "../utils";
-import TutorChat from "./TutorChat";
 import IntelligenceWorkspace from "./IntelligenceWorkspace";
 
 const drawerWidth = 320;
@@ -118,8 +117,8 @@ const HeaderPage = () => {
   const [drawerOpen, setDrawerOpen] =
     React.useState(false);
 
-  const [tutorOpen, setTutorOpen] =
-    React.useState(false);
+  const [intelligenceInitialTab, setIntelligenceInitialTab] =
+    React.useState(0);
 
   const handleMenu = (
     event: React.MouseEvent<HTMLElement>
@@ -142,7 +141,16 @@ const HeaderPage = () => {
   return (
     <>
       {/* Top navigation */}
-      <AppBar position="fixed">
+      <AppBar
+        position="fixed"
+        elevation={0}
+        sx={{
+          borderBottom: "1px solid",
+          borderColor: "rgba(255,255,255,0.16)",
+          background: "linear-gradient(90deg, rgba(30,41,59,0.96), rgba(67,56,202,0.94))",
+          backdropFilter: "blur(18px)",
+        }}
+      >
         <Toolbar>
           <IconButton
             size="large"
@@ -168,7 +176,12 @@ const HeaderPage = () => {
               if (event.key === "Enter") window.location.href = "/";
             }}
           >
-            Bishop Pattern Recognition And Machine Learning
+            <Box component="span" sx={{ display: { xs: "none", md: "inline" } }}>
+              Bishop Pattern Recognition
+            </Box>
+            <Box component="span" sx={{ display: { xs: "inline", md: "none" } }}>
+              PRML
+            </Box>
           </Typography>
 
           <IconButton
@@ -187,7 +200,10 @@ const HeaderPage = () => {
             size="large"
             aria-label="Open Bishop tutor"
             color="inherit"
-            onClick={() => setTutorOpen(true)}
+            onClick={() => {
+              setIntelligenceInitialTab(4);
+              setIntelligenceOpen(true);
+            }}
             sx={{ mr: 0.5 }}
           >
             <PsychologyIcon />
@@ -197,7 +213,10 @@ const HeaderPage = () => {
               size="large"
               aria-label="Open repository intelligence"
               color="inherit"
-              onClick={() => setIntelligenceOpen(true)}
+              onClick={() => {
+                setIntelligenceInitialTab(0);
+                setIntelligenceOpen(true);
+              }}
               sx={{ mr: 0.5 }}
             >
               <IntelligenceIcon />
@@ -263,23 +282,40 @@ const HeaderPage = () => {
         anchor="left"
         open={drawerOpen}
         onClose={toggleDrawer(false)}
+        slotProps={{
+          paper: {
+            sx: {
+              width: drawerWidth,
+              background: "linear-gradient(180deg, #ffffff 0%, #f8fafc 100%)",
+              borderRight: "1px solid",
+              borderColor: "divider",
+            },
+          },
+        }}
       >
         <Box
-          sx={{ width: drawerWidth }}
+          sx={{ width: drawerWidth, height: "100%" }}
           component="nav"
           aria-label="chapter navigation"
         >
-          <Toolbar>
-            <Typography variant="h6">
+          <Box sx={{ px: 2.5, pt: 2.5, pb: 2, background: "linear-gradient(135deg,#eef2ff,#ecfeff)" }}>
+            <Typography variant="overline" color="primary" sx={{ fontWeight: 800 }}>
+              Learning workspace
+            </Typography>
+            <Typography variant="h5" sx={{ fontWeight: 800, mt: 0.25 }}>
               PRML Chapters
             </Typography>
-          </Toolbar>
+            <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+              Explore models, foundations, and experiments.
+            </Typography>
+          </Box>
 
-          <List>
+          <List sx={{ px: 1.25, pb: 2 }}>
             <ListItemButton
               component={RouterLink}
               to="/graphical-models"
               onClick={() => setDrawerOpen(false)}
+              sx={{ borderRadius: 2.5, mb: 0.75, py: 1.25 }}
             >
               <ListItemText
                 primary="Graphical Models Studio"
@@ -290,6 +326,7 @@ const HeaderPage = () => {
               component={RouterLink}
               to="/linear-models"
               onClick={() => setDrawerOpen(false)}
+              sx={{ borderRadius: 2.5, mb: 0.75, py: 1.25 }}
             >
               <ListItemText
                 primary="Linear Models Studio"
@@ -306,17 +343,13 @@ const HeaderPage = () => {
           </List>
         </Box>
       </Drawer>
-      <TutorChat
-        open={tutorOpen}
-        onClose={() => setTutorOpen(false)}
-        concept="likelihood"
-      />
       <IntelligenceWorkspace
         open={intelligenceOpen}
         onClose={() => setIntelligenceOpen(false)}
         context={pageContext}
         path={location.pathname}
         navigate={navigate}
+        initialTab={intelligenceInitialTab}
       />
     </>
   );

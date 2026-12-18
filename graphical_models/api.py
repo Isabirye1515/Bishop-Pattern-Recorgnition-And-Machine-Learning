@@ -415,6 +415,38 @@ def create_graphical_models_blueprint(
             "variables": list(model.states),
         })
 
+    @blueprint.post("/import")
+    def import_api():
+        try:
+            payload = body()
+            spec = payload.get("model", payload)
+            model = GraphicalModel(spec)
+        except (TypeError, ValueError) as error:
+            return jsonify({"error": str(error)}), 400
+
+        model_id = f"gm-{uuid.uuid4().hex[:12]}"
+        try:
+            directory = models_directory.resolve()
+            directory.mkdir(parents=True, exist_ok=True)
+            path = (directory / f"{model_id}.json").resolve()
+            if path.parent != directory:
+                return jsonify({"error": "Invalid model destination."}), 400
+            path.write_text(
+                json.dumps(model.spec, ensure_ascii=False, separators=(",", ":")),
+                encoding="utf-8",
+            )
+        except OSError:
+            current_app.logger.exception("Could not import graphical model.")
+            return jsonify({"error": "Could not import the graphical model."}), 500
+
+        return jsonify({
+            "model_id": model_id,
+            "name": model.name,
+            "type": model.model_type,
+            "variables": list(model.states),
+            "source": "external_agent",
+        }), 201
+
     @blueprint.get("/models")
     def models_api():
         saved = []

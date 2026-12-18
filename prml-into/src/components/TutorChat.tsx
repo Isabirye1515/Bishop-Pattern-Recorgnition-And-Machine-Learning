@@ -23,6 +23,7 @@ interface TutorChatProps {
   onClose: () => void;
   concept?: string;
   studioContext?: string;
+  embedded?: boolean;
 }
 
 function splitMessage(text: string) {
@@ -35,6 +36,7 @@ export default function TutorChat({
   onClose,
   concept = "likelihood",
   studioContext = "",
+  embedded = false,
 }: TutorChatProps) {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -104,17 +106,17 @@ export default function TutorChat({
     <Box
       component="aside"
       sx={{
-        position: "fixed",
-        zIndex: 1300,
-        right: 18,
-        bottom: 18,
-        width: { xs: "calc(100% - 36px)", sm: 420 },
-        height: "min(680px, calc(100vh - 36px))",
+        position: embedded ? "relative" : "fixed",
+        zIndex: embedded ? "auto" : 1300,
+        right: embedded ? "auto" : 18,
+        bottom: embedded ? "auto" : 18,
+        width: embedded ? "100%" : { xs: "calc(100% - 36px)", sm: 420 },
+        height: embedded ? "100%" : "min(680px, calc(100vh - 36px))",
         bgcolor: "background.paper",
-        border: "1px solid",
-        borderColor: "divider",
-        borderRadius: 3,
-        boxShadow: 12,
+        border: embedded ? 0 : "1px solid",
+        borderColor: embedded ? "transparent" : "divider",
+        borderRadius: embedded ? 0 : 3,
+        boxShadow: embedded ? "none" : 12,
         display: "flex",
         flexDirection: "column",
         overflow: "hidden",
@@ -129,9 +131,11 @@ export default function TutorChat({
             PRML-grounded explanations
           </Typography>
         </Box>
-        <IconButton aria-label="Close tutor" onClick={onClose}>
-          <CloseIcon />
-        </IconButton>
+        {!embedded && (
+          <IconButton aria-label="Close tutor" onClick={onClose}>
+            <CloseIcon />
+          </IconButton>
+        )}
       </Box>
       <Divider />
 

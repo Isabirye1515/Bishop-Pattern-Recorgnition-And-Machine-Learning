@@ -66,12 +66,30 @@ def create_workflow_blueprint():
             other = [item for item in candidates if item["domain"] != context_domain]
             candidates = contextual + other
 
+        capability_inputs = {
+            "graphical_models": [
+                "Model type",
+                "Variables and states",
+                "Edges or structure",
+                "Training records or external-model specification",
+            ],
+            "linear_models": ["Dataset", "Target", "Features", "Training configuration"],
+            "neural_network": ["Dataset", "Features", "Target", "Network configuration"],
+            "distribution_explorer": ["Dataset or feature", "Selected columns"],
+            "polynomial_regression": ["Dataset", "Feature", "Target", "Polynomial degree"],
+        }
+
         topic_routes = []
-        if text:
+        graphical_request = "graphical" in text or "bayesian network" in text
+        if text and not graphical_request:
             with current_app.test_client() as client:
                 topic_response = client.get("/api/knowledge/topics")
                 topic_payload = topic_response.get_json(silent=True) or {}
-            words = [word for word in re.findall(r"[a-z0-9]+", text) if len(word) >= 3]
+            generic_words = {"model", "models", "data", "train", "training", "learn", "learning"}
+            words = [
+                word for word in re.findall(r"[a-z0-9]+", text)
+                if len(word) >= 3 and word not in generic_words
+            ]
             for topic in topic_payload.get("topics", []):
                 searchable = " ".join([
                     str(topic.get("title", "")),
@@ -86,12 +104,43 @@ def create_workflow_blueprint():
                         "domain": "chapter_topic",
                         "route": f"/chapters/{topic['chapter_number']}/topics/{topic['id']}",
                         "chapter_id": topic["chapter_id"],
+                        "required_inputs": [
+                            "Learning goal or question",
+                            "Optional dataset or parameters for the experiment",
+                        ],
                     })
+
+        if graphical_request:
+            candidates = [
+                {
+                    **item,
+                    "required_inputs": capability_inputs.get(item["id"], [
+                        "Relevant data or model parameters",
+                        "Desired output",
+                    ]),
+                }
+                for item in CAPABILITIES
+                if item["id"] == "graphical_models"
+            ]
+
+        if not topic_routes:
+            candidates = [
+                {
+                    **candidate,
+                    "required_inputs": capability_inputs.get(candidate["id"], [
+                        "Relevant data or model parameters",
+                        "Desired output",
+                    ]),
+                }
+                for candidate in candidates[:10]
+            ]
+        else:
+            candidates = []
 
         return jsonify({
             "intent": intent,
             "routes": topic_routes[:8] or candidates[:10],
-            "requires_clarification": len(candidates) == 0,
+            "requires_clarification": not topic_routes and not candidates,
         })
 
     @blueprint.get("/capabilities")
