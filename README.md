@@ -1,276 +1,259 @@
-<img width="1863" height="888" alt="Screenshot From 2026-09-15 20-53-41" src="https://github.com/user-attachments/assets/03f80e6b-5955-40a1-a32b-feb50c164613" />
+# Bishop Pattern Recognition and Machine Learning
 
-## Bishop Pattern Recorgnition And Machine Learning
-Clone this repository from your forked branch
-> cd prml-into <br/>
+This repository contains a Flask and React implementation of PRML concepts,
+interactive mathematical laboratories, linear and neural-network studios,
+graphical-model tools, repository-wide guidance, and a Neo4j-backed learning
+knowledge graph.
 
-Run the packages install commander
-> npm install <br/>
+## Main features
 
-Then run Docker build
->cd ..
+- Chapter 1-14 learning workspace and topic detail
+- Bishop PDF access from `/learn`
+- Neural-network, linear-model, and graphical-model studios
+- Saved-model testers for neural, linear, and graphical models
+- Repository-wide intent/routing guidance
+- Neo4j-backed chapters, topics, concepts, goals, and prerequisites
+- Gemini/Google AI Studio tutor integration
+- Context-aware guidance and optional page-guide assistance
 
-> docker compose up -d --build
+## Quick start
 
-The root Docker image builds and serves the React app together with the Flask
-API. When deploying that image, the app is available at `/`; Flask API routes
-remain under `/api/` and are served by Gunicorn.
-
-To run the examples provided to show an estimation for the price of the first item in the dataset
-> docker  exec -it prml-intro-backend-1 bash
-
- then
-
-## Chapter 5 - Neural Networks
-
-The project includes a manual NumPy implementation of a Bishop Chapter 5
-feed-forward network. It supports configurable depth and width, multi-output
-regression, binary/multiclass/multilabel classification, minibatches, and
-per-layer activations. The one-hidden-layer equations below are the special
-case used by the Melbourne house-price example.
-
-The network uses:
-
-$$
-A^{(1)} = XW^{(1)} + b^{(1)}, \qquad
-Z^{(1)} = \tanh(A^{(1)})
-$$
-
-$$
-Y = Z^{(1)}W^{(2)} + b^{(2)}
-$$
-
-Training minimizes the mean half sum-of-squares error:
-
-$$
-E = \frac{1}{2N}\sum_n(y_n-t_n)^2
-$$
-
-Backpropagation is implemented directly:
-
-$$
-\delta^{(2)} = Y-T,\qquad
-\delta^{(1)}=(\delta^{(2)}(W^{(2)})^T)\odot(1-(Z^{(1)})^2)
-$$
-
-The implementation also includes weight decay
-$(E_R=E+\frac{\lambda}{2}\sum_l|W^{(l)}|^2)$,
-gradient checking, a practical finite-difference Hessian, and a separate
-Mixture Density Network for conditional Gaussian mixtures.
-
-Run the Melbourne experiment:
+The supported stack startup is Docker Compose.
 
 ```bash
-.venv/bin/python experiments/melbourne_regression.py
+cd Bishop-Pattern-Recorgnition-And-Machine-Learning
+./scripts/bootstrap-local.sh
 ```
 
-Training saves a portable `experiments/output/melbourne_model.npz` artifact
-containing all layer weights and fitted preprocessing values. Make a prediction
-with the same feature names used to train the model:
+The bootstrap script copies `.env.example` to `.env` only when `.env` is
+missing, then starts Neo4j, seed, backend, and frontend. Runtime `.env` has
+restricted permissions.
+
+If Docker Compose is not available or the script cannot be executed:
 
 ```bash
-.venv/bin/python predict_melbourne.py experiments/output/melbourne_model.npz \
-  '{"Rooms": 3, "Distance": 5, "Bedroom2": 3, "Bathroom": 2, "Car": 1, "Landsize": 200, "BuildingArea": 120, "YearBuilt": 2000, "Propertycount": 5000}'
+chmod 600 .env
+cp -n .env.example .env
+docker compose up -d --build neo4j neo4j-seed backend frontend
 ```
 
-Use `--model-path /path/to/model.npz` with the training command to choose a
-different artifact location. The model implementation and artifact/preprocessing helpers live under
-`neural-network/`. To import the artifact helper in a Python script, add that
-directory to `PYTHONPATH` (for example, `PYTHONPATH=neural-network`).
+Application URLs:
 
-Useful options include `--epochs`, `--hidden`, `--learning-rate`,
-`--batch-size`, `--regularization`, `--seed`, and `--output`.
+- React frontend: <http://localhost:5173>
+- Flask backend: <http://localhost:5000>
+- Neo4j HTTP/browser: <http://localhost:7474>
+- Neo4j Bolt port (administration/seed): `localhost:7687`
 
-Run tests:
+`/learn` opens the bundled Bishop PDF in the browser.
 
-```bash
-.venv/bin/python -m pytest -q
+## Environment setup
+
+`.env.example` and `example.env` are read-only templates in the repository.
+They contain local-development database defaults and empty AI key fields.
+The runtime `.env` is ignored and is created from the template.
+
+```dotenv
+NEO4J_USERNAME=prmlDb
+NEO4J_PASSWORD=prmlPRML!
+NEO4J_DATABASE=neo4j
+NEO4J_URI=http://neo4j:7474
+NEO4J_HTTP_URI=http://neo4j:7474
+GEMINI_API_KEY=
+GOOGLE_API_KEY=
 ```
 
-The Flask API provides:
+Do not commit `.env` or real credentials. Treat passwords placed in a tracked
+template as public. The local password in the template is appropriate only for
+a disposable local development database.
 
-- `POST /api/neural-network/train`
-- `POST /api/neural-network/configure`
-- `POST /api/neural-network/dataset`
-- `POST /api/neural-network/dataset/from-csv`
-- `POST /api/neural-network/step-trace`
-- `POST /api/neural-network/predict`
-- `POST /api/neural-network/evaluate`
-- `GET /api/neural-network/loss`
-- `GET /api/neural-network/hessian`
-- `POST /api/neural-network/export`
-- `GET /api/neural-network/models`
-- `GET /api/neural-network/models/<model_id>`
-- `GET /api/neural-network/models/<model_id>/test-rows`
-- `POST /api/neural-network/models/<model_id>/predict`
-- `POST /api/neural-network/models/<model_id>/evaluate`
-- `POST /api/neural-network/mdn`
+Neo4j HTTP is used for application knowledge-graph queries. Neo4j Bolt remains
+available for the seed/administration container and browser tooling.
 
-The Linear Models Studio provides regression and binary/multiclass
-classification workflows at `/linear-models`. It uses NumPy implementations
-for least squares, gradient-based regression, ridge regularization, polynomial
-bases, logistic regression, and softmax classification. Linear model artifacts
-use a `lin-` identifier inside the shared `modles/` folder and preserve the
-selected feature/target order and preprocessing values.
+### Existing Neo4j volume
 
-Linear model endpoints:
+Changing `.env` does not change credentials stored in an existing Neo4j data
+volume. If the volume was initialized with different credentials, update the
+Neo4j account explicitly or create a fresh local volume. Do not automatically
+delete `neo4j_data` in production or when the database contains important data.
 
-- `GET /api/linear-models/features`
-- `POST /api/linear-models/configure`
-- `POST /api/linear-models/dataset`
-- `POST /api/linear-models/dataset/from-csv`
-- `POST /api/linear-models/train`
-- `POST /api/linear-models/step-trace`
-- `POST /api/linear-models/evaluate`
-- `POST /api/linear-models/export`
-- `GET /api/linear-models/models`
-- `GET /api/linear-models/models/<model_id>`
-- `GET /api/linear-models/models/<model_id>/test-rows`
-- `POST /api/linear-models/models/<model_id>/predict`
-- `POST /api/linear-models/models/<model_id>/evaluate`
-
-The Graphical Models Studio at `/graphical-models` loads
-`retail_sales_dataset.csv` by default. It excludes transaction/customer IDs from
-model features, preserves the raw numeric columns, reports missing and invalid
-values, derives optional month/weekday variables, and supports quantile or
-equal-width discretization of Age, Price per Unit, and Total Amount. A
-transaction-level identity check reports whether Total Amount equals Quantity
-times Price per Unit. The studio offers empirical probability exercises,
-leakage checks, manual Bayesian-network edges, greedy BIC structure search,
-smoothed CPD learning, and comparison of model predictions with observed
-frequencies. Learned dependencies are statistical descriptions, not causal
-claims.
-
-The discrete graphical-model core also supports Markov random fields and factor
-graphs with data-derived unary/pairwise potentials, exact variable elimination
-and partition functions, sum-product belief propagation, and log-domain
-max-sum messages. Raw numeric values are retained for inspection; hybrid and
-continuous-variable inference are future extensions. Exported graph definitions
-are saved as JSON artifacts in the shared `modles/` folder and can be queried on
-`/graphical-models/test`. The studio's tutor sends the selected graph and latest
-inference state to the existing Gemini-backed `/api/chat` endpoint as context.
-
-Graphical-model endpoints:
-
-- `GET /api/graphical-models/examples`
-- `POST /api/graphical-models/validate`
-- `POST /api/graphical-models/infer`
-- `POST /api/graphical-models/partition`
-- `POST /api/graphical-models/max-sum`
-- `POST /api/graphical-models/learn`
-- `GET /api/graphical-models/dataset`
-- `POST /api/graphical-models/dataset/prepare`
-- `POST /api/graphical-models/dataset/exercises`
-- `POST /api/graphical-models/dataset/learn`
-- `POST /api/graphical-models/dataset/structure-learn`
-- `POST /api/graphical-models/dataset/factor-model`
-- `POST /api/graphical-models/dataset/compare`
-- `POST /api/graphical-models/export`
-- `GET /api/graphical-models/models`
-- `GET /api/graphical-models/models/<model_id>`
-- `POST /api/graphical-models/models/<model_id>/infer`
-
-## Neo4j learning-guide knowledge graph
-
-Docker Compose starts a Neo4j Community database and seeds it with the app's
-learning map: all 14 PRML chapters, lessons and learning objectives,
-prerequisite concepts and chapter links, app routes, and the four guided
-workflows currently defined in the frontend. The seed uses stable IDs and
-`MERGE`, so rerunning it is safe.
-
-Start the stack from the repository root:
-
-```bash
-docker compose up -d --build
-```
-
-Open Neo4j Browser at <http://localhost:7474>. The local development login is
-`neo4j` / `prml-guide-local`. Set `NEO4J_PASSWORD` in the root `.env` file
-before starting the stack to use a different password; do not use the local
-default in a public deployment. The database is persisted in the
-`neo4j_data` Docker volume.
-
-To rerun the idempotent seed after changing `neo4j/seed.cypher`, run:
+To seed or rerun the learning graph:
 
 ```bash
 docker compose run --rm neo4j-seed
 ```
 
-Example queries:
+## Gemini / Google API key
+
+Create a key in Google AI Studio. Open the account-menu **API key settings**
+dialog in the app and enter the key.
+
+The configuration endpoint saves the entered key to both:
+
+- `GEMINI_API_KEY`
+- `GOOGLE_API_KEY`
+
+The key is activated in the running backend process immediately. For a
+container environment refresh, copy and run this command in the repository root:
+
+```bash
+./scripts/refresh-api-key.sh
+```
+
+The refresh script recreates backend/frontend with the runtime environment.
+The UI provides copy functionality for this command.
+
+Alternatively, set keys manually:
+
+```dotenv
+GEMINI_API_KEY=your_key
+GOOGLE_API_KEY=your_key
+```
+
+Never commit the key or paste it into source files. The key can also be
+refreshed manually:
+
+```bash
+docker compose up -d --force-recreate backend frontend
+```
+
+Test the chat endpoint:
+
+```bash
+curl -X POST http://localhost:5000/api/chat \
+  -H 'Content-Type: application/json' \
+  -d '{"message":"Reply with OK","history":[],"concept":"connectivity test","studio_context":""}'
+```
+
+## Neo4j knowledge graph
+
+The seed script adds Chapters 1-14, concepts, topics, lessons, objectives,
+prerequisites, math tools, algorithms, analogies, app routes, and user tasks.
+
+Browser examples:
 
 ```cypher
-MATCH (g:Goal)-[s:HAS_STEP]->(step:GuideStep)-[:OPENS]->(page:AppPage)
-RETURN g.title, s.order, step.title, page.route
-ORDER BY g.title, s.order;
+MATCH (goal:Goal)-[step:HAS_STEP]->(guideStep:GuideStep)-[:OPENS]->(page:AppPage)
+RETURN goal.title, step.order, guideStep.title, page.route
+ORDER BY goal.title, step.order;
 ```
 
 ```cypher
 MATCH (chapter:Chapter)-[:PREREQUISITE]->(prerequisite:Chapter)
-RETURN chapter.number, chapter.title, prerequisite.number, prerequisite.title
+RETURN chapter.number, chapter.title,
+       prerequisite.number, prerequisite.title
 ORDER BY chapter.number, prerequisite.number;
 ```
 
-The backend receives `NEO4J_URI`, `NEO4J_USER`, and `NEO4J_PASSWORD` settings
-for future graph-backed guidance. This seed is a curated knowledge graph; it
-does not contain learner outcomes or a trained Bayesian recommender yet.
+Knowledge Graph API:
 
-The React route `/neural-network` provides feature selection, training
-configuration, loss, actual-versus-predicted plots, and test metrics.
-For the built-in Melbourne CSV, it supports selecting any numeric input
-columns, one or more numeric target columns, and an exact training-row count;
-remaining eligible rows are divided between validation and test.
-The `/neural-network/multidimensional` route configures arbitrary network
-architectures and task types. Its Melbourne CSV mode lets users choose numeric
-input/target columns and an exact training-row count; generated data remains
-available for classification demonstrations. It visualizes layer activations,
-input and hidden-activation Jacobians, Hessian curvature approximations, and
-SGD, Momentum, and Adam updates. Requesting `paradigm: "bayesian"` in a step trace
-also returns a Laplace predictive covariance estimate. Export saves the
-versioned `.npz` model (including its held-out test split) in the project
-`modles/` directory and still downloads a ZIP with an inference example. The
-export response includes the saved identifier in its `X-Model-Id` header.
-Docker Compose mounts this directory into the backend container so exported
-models persist on the host. The `/neural-network/test` page lists saved
-artifacts and tests them through the saved-model APIs.
-On the test page, selecting a held-out row fills the exact saved feature fields
-and shows its known target values; after prediction, the page calculates the
-per-target prediction error against those answers.
+- `GET /api/knowledge/status`
+- `GET /api/knowledge/chapters`
+- `GET /api/knowledge/topics`
+- `GET /api/knowledge/goals`
 
->python3 bayes_prediction.py or python3 poly_prediction.py
+## Learning workspace
 
-## Google AI Studio API key setup
+- `/chapters/1` through `/chapters/14`: chapter workspace
+- `/chapters/<number>/topics/<topic-id>`: topic workspace
 
-1. Create an API key in [Google AI Studio](https://aistudio.google.com/app/apikey).
-2. In the repository root, create or edit `.env` and add:
+Each seeded topic can expose overview, theory, experiment, assessment, key
+ideas, examples, misconceptions, and related concepts.
 
-   ```env
-   GEMINI_API_KEY=your_api_key_here
-   ```
+Context guidance is opt-in from the account menu. When enabled, the shared
+Repository Intelligence drawer opens relevant page guides based on the current
+route.
 
-   Replace the placeholder with your key. Do not commit the key. The backend
-   also accepts `GOOGLE_API_KEY` if that is the variable name you already use.
+## Studios and testing pages
 
-### Use the key with the web chatbot
+### Neural networks
 
-The chatbot sends requests to the Flask backend, which reads the key from the
-repository-root `.env`. The key is not needed in the frontend or in
-`prml-into/.env`. Build and start the backend with:
+- Studio: `/neural-network`
+- Multidimensional studio: `/neural-network/multidimensional`
+- Tester: `/neural-network/test`
+
+The implementation supports manual NumPy feed-forward networks, backpropagation,
+configuration, training, Hessian analysis, and mixture density networks.
+
+### Linear models
+
+- Linear Models: `/linear-models`
+- Regression: `/linear-models/regression`
+- Classification: `/linear-models/classification`
+- Tester: `/linear-models/test`
+
+The Linear Models Studio supports NumPy regression/classification workflows,
+CSV loading, training, export, held-out testing, and evaluation.
+
+### Graphical models
+
+- Studio: `/graphical-models`
+- Tester: `/graphical-models/test`
+
+The Graphical Models Studio supports Bayesian networks, Markov random fields,
+factor graphs, retail-dataset preparation, structure learning, inference,
+saved-model export/import, and testing.
+
+Neo4j seed knowledge and observed graphical-model training data are separate:
+the knowledge graph describes chapters and concepts, while a CSV/records
+dataset is required for empirical graphical-model learning.
+
+## Local non-Docker development
+
+Frontend:
 
 ```bash
-docker compose up -d --build backend
+cd prml-into
+npm install
+npm run dev
 ```
 
-### Optional: run `llm.py` locally
-
-`llm.py` runs on your local machine and sends requests to Google AI Studio; it
-does not train or run a model locally. Install its dependencies if needed and
-run it from the repository root:
+Backend virtual environment:
 
 ```bash
-python3 -m pip install google-genai python-dotenv
-python3 llm.py
+python3 -m venv .venv
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python app.py
 ```
 
-The `.env` file is ignored by Git. Keep your API key private and do not paste
-it into source files.
+The Vite proxy may target Docker's `backend` service name; for host-only Vite
+development, configure `vite.config.ts` to proxy `/api` to
+`http://localhost:5000`, or run the frontend through Docker Compose.
 
+## Tests
+
+Backend:
+
+```bash
+.venv/bin/python -m pytest -q
+```
+
+Frontend:
+
+```bash
+cd prml-into
+env -u NODE_OPTIONS npm run build
+```
+
+GitHub Actions runs the same backend test suite and frontend production build
+on pushes and pull requests through
+[`.github/workflows/tests.yml`](/home/elijah/Bishop-Pattern-Recorgnition-And-Machine-Learning/.github/workflows/tests.yml).
+
+## Repository layout
+
+- `app.py`: Flask application and core APIs
+- `workflow/`: intent, routing, capability registry, and HTTP Neo4j integration
+- `neo4j/`: seed and bootstrap scripts
+- `linear_models/`: linear-model implementation and API
+- `graphical_models/`: graphical-model implementation and API
+- `neural-network/`: NumPy neural-network implementations
+- `prml-into/`: React frontend
+- `scripts/`: local bootstrap and API-key refresh scripts
+- `.env.example`, `example.env`: environment templates
+
+## Security
+
+- Never commit `.env`, real API keys, database passwords, or generated secrets.
+- Neo4j data and runtime credentials should be environment-specific.
+- Docker/local credentials are development defaults, not production controls.
+- The UI/API configuration endpoints should remain local-only or behind
+  authentication/authorization before exposed beyond a trusted environment.

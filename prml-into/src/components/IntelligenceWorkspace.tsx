@@ -43,6 +43,10 @@ type Chapter = {
   concepts?: string[];
   algorithms?: string[];
   tools?: string[];
+  overview_description?: string;
+  theory_description?: string;
+  experiment_description?: string;
+  assessment_description?: string;
 };
 
 type Goal = {
@@ -82,6 +86,7 @@ export default function IntelligenceWorkspace({
   path,
   navigate,
   initialTab = 0,
+  contextGuidanceEnabled = false,
 }: {
   open: boolean;
   onClose: () => void;
@@ -89,6 +94,7 @@ export default function IntelligenceWorkspace({
   path: string;
   navigate: (path: string) => void;
   initialTab?: number;
+  contextGuidanceEnabled?: boolean;
 }) {
   const [tab, setTab] = React.useState(0);
   const [query, setQuery] = React.useState("");
@@ -235,6 +241,7 @@ export default function IntelligenceWorkspace({
           <Tab label="Learning graph" />
           <Tab label="Execute" />
           <Tab label="Tutor" />
+          <Tab label="Page guide" />
         </Tabs>
 
         {tab === 0 && (
@@ -420,7 +427,85 @@ export default function IntelligenceWorkspace({
             />
           </Box>
         )}
+        {tab === 5 && (
+          <Box sx={{ mt: 2 }}>
+            {!contextGuidanceEnabled ? (
+              <Alert severity="info">
+                Turn on Context guidance in your account menu to show page-specific user guides automatically.
+              </Alert>
+            ) : (
+              <>
+                <Typography variant="h6" gutterBottom>Page guidance</Typography>
+                {path.includes("/chapters") && (() => {
+                  const chapterNumber = Number(path.match(/\/chapters\/(\d+)/)?.[1]);
+                  const chapter = chapters.find((item) => item.number === chapterNumber);
+                  return chapter ? (
+                    <Box sx={{ mt: 1.5, p: 2, border: "1px solid", borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" }}>
+                      <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>Chapter {chapter.number}: {chapter.title}</Typography>
+                      {[
+                        ["Overview", chapter.overview_description],
+                        ["Theory", chapter.theory_description],
+                        ["Experiment", chapter.experiment_description],
+                        ["Assessment", chapter.assessment_description],
+                      ].map(([label, description]) => (
+                        <Box key={label} sx={{ mt: 1.25 }}>
+                          <Typography variant="body2" sx={{ fontWeight: 700 }}>{label}</Typography>
+                          <Typography variant="caption" color="text.secondary">{description}</Typography>
+                        </Box>
+                      ))}
+                    </Box>
+                  ) : null;
+                })()}
+                {goals
+                  .filter((goal) => {
+                    const routeText = `${goal.id} ${goal.title} ${goal.steps.map((step) => `${step.route} ${step.title}`).join(" ")}`.toLowerCase();
+                    const page = path.toLowerCase();
+                    return (
+                      (page.includes("/linear-models/test") && routeText.includes("test-linear-model")) ||
+                      (page.includes("/neural-network/test") && routeText.includes("test-neural-network")) ||
+                      (page.includes("/graphical-models/test") && routeText.includes("test-graphical-model")) ||
+                      (page.includes("/linear-models") && routeText.includes("linear-model")) ||
+                      (page.includes("/neural-network") && routeText.includes("neural-network")) ||
+                      (page.includes("/graphical-models") && routeText.includes("graphical-model")) ||
+                      (page.includes("/chapters") && routeText.includes("chapter-reading")) ||
+                      (page === "/" && routeText.includes("navigate-prml-platform"))
+                    );
+                  })
+                  .slice(0, 3)
+                  .map((goal) => (
+                    <CardLikeGuide key={goal.id} goal={goal} navigate={navigate} />
+                  ))}
+              </>
+            )}
+          </Box>
+        )}
       </Box>
     </Drawer>
+  );
+}
+
+function CardLikeGuide({
+  goal,
+  navigate,
+}: {
+  goal: Goal;
+  navigate: (path: string) => void;
+}) {
+  return (
+    <Box sx={{ mt: 1.5, p: 2, border: "1px solid", borderColor: "divider", borderRadius: 3, bgcolor: "background.paper" }}>
+      <Typography variant="subtitle1" sx={{ fontWeight: 800 }}>{goal.title}</Typography>
+      {goal.steps
+        .slice()
+        .sort((a, b) => a.order - b.order)
+        .map((step) => (
+          <Box key={`${goal.id}-${step.order}`} sx={{ mt: 1 }}>
+            <Typography variant="body2" sx={{ fontWeight: 700 }}>{step.order}. {step.title}</Typography>
+            <Typography variant="caption" color="text.secondary">{step.route}</Typography>
+          </Box>
+        ))}
+      {goal.steps[0]?.route && (
+        <Button size="small" sx={{ mt: 1.5 }} onClick={() => navigate(goal.steps[0].route)}>Open first step</Button>
+      )}
+    </Box>
   );
 }

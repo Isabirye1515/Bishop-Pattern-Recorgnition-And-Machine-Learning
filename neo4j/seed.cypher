@@ -957,3 +957,481 @@ SET chapter.description = row.description,
     chapter.topics = row.topics,
     chapter.mathematical_focus = row.mathematical_focus,
     chapter.applications = row.applications;
+
+UNWIND [
+  {id:"chapter-1",overview:"Introduces the platform's learning approach and the chapter's main ideas: pattern recognition, data, model complexity, and generalization.",theory:"Read Bishop's foundational definitions and the polynomial/Gaussian-noise derivations that connect fitting to likelihood and error.",experiment:"Compare polynomial degrees and training/test behavior on a small dataset.",assessment:"Explain overfitting, underfitting, and how a validation choice changes model selection."},
+  {id:"chapter-2",overview:"Introduces the distributions used to represent uncertainty and data-generating assumptions.",theory:"Study discrete distributions, Gaussian forms, likelihoods, priors, posteriors, and conjugacy.",experiment:"Explore Gaussian parameters or update Bernoulli/Beta and categorical distributions.",assessment:"Interpret parameters and perform a short MLE or Bayesian-update calculation."},
+  {id:"chapter-3",overview:"Frames regression as fitting linear combinations of basis functions and uncertainty-aware models.",theory:"Follow least squares, regularization, Bayesian weights, and predictive distributions.",experiment:"Fit basis models and vary basis count or regularization strength.",assessment:"Derive or explain the normal equations, posterior, or predictive uncertainty."},
+  {id:"chapter-4",overview:"Introduces classification decisions and probabilistic class predictions.",theory:"Compare discriminants, generative models, logistic/softmax models, and Bayesian treatment.",experiment:"Plot decision boundaries and compare classifiers or class probabilities.",assessment:"Explain posterior class probabilities, assumptions, and threshold effects."},
+  {id:"chapter-5",overview:"Introduces neural networks as nonlinear composition of learned functions.",theory:"Trace units, forward propagation, backpropagation, error functions, Hessians, and regularization.",experiment:"Train a supported network and inspect loss, gradients/curvature, or density outputs.",assessment:"Derive one gradient and explain architecture, overfitting, or uncertainty."},
+  {id:"chapter-6",overview:"Shows how kernels and Gaussian processes define nonlinear similarity and probabilistic prediction.",theory:"Study feature maps, dual representations, kernel validity, Gram matrices, and GP conditioning.",experiment:"Compare kernels or GP length/noise settings on synthetic or Melbourne data.",assessment:"Explain the kernel trick or interpret GP mean and variance."},
+  {id:"chapter-7",overview:"Introduces sparse maximum-margin and Bayesian kernel machines.",theory:"Study margins, primal/dual SVMs, slack variables, KKT conditions, SVMs, and RVM sparsity.",experiment:"Change C/kernel and inspect margins, violations, support or relevance vectors.",assessment:"Explain margin, dual sparsity, or probabilistic versus support-vector predictions."},
+  {id:"chapter-8",overview:"Introduces graphs as representations of probabilistic factorization and independence.",theory:"Compare directed and undirected models, factor graphs, d-separation, factorization, and message passing.",experiment:"Build a small graph and run exact or approximate inference.",assessment:"Derive factorization or explain conditional independence and evidence effects."},
+  {id:"chapter-9",overview:"Frames clustering and density estimation as latent-component mixture problems.",theory:"Study responsibilities, mixture likelihood, EM, K-means, and component complexity.",experiment:"Fit mixtures and compare initializations or component counts.",assessment:"Perform responsibility or M-step reasoning and discuss local maxima."},
+  {id:"chapter-10",overview:"Introduces approximate posterior inference when exact computation is impractical.",theory:"Study variational bounds, KL divergence, mean-field updates, and expectation propagation.",experiment:"Compare exact and approximate marginals or variational iterations.",assessment:"Derive an ELBO or explain factorization and uncertainty effects."},
+  {id:"chapter-11",overview:"Introduces stochastic estimation and sampling for difficult distributions.",theory:"Study Monte Carlo, proposal/rejection/importance sampling, MCMC, detailed balance, and diagnostics.",experiment:"Compare sample sizes, proposals, acceptance, mixing, or autocorrelation.",assessment:"Explain estimator variance or one rejection/MCMC update."},
+  {id:"chapter-12",overview:"Introduces continuous latent representations and dimensionality reduction.",theory:"Study PCA, covariance eigenstructure, PPCA, factor analysis, reconstruction, and latent posteriors.",experiment:"Project data and compare variance, reconstruction, or latent dimensions.",assessment:"Interpret components or derive/contrast PCA and probabilistic assumptions."},
+  {id:"chapter-13",overview:"Frames sequential observations as evolving hidden or observed states.",theory:"Study Markov chains, HMMs, forward/backward/Viterbi, state-space models, and Kalman methods.",experiment:"Change transitions/emissions or process/noise values and inspect state sequences.",assessment:"Derive a forward, Viterbi, or filtering update and explain its meaning."},
+  {id:"chapter-14",overview:"Introduces model combination and uncertainty across competing or complementary models.",theory:"Study averaging, committees, bagging, boosting, conditional mixtures, and model evidence.",experiment:"Compare individual and ensemble predictions or model weights.",assessment:"Explain ensemble benefits/limitations or Bayesian model averaging."}
+] AS row
+MATCH (chapter:Chapter {id: row.id})
+SET chapter.overview_description = row.overview,
+    chapter.theory_description = row.theory,
+    chapter.experiment_description = row.experiment,
+    chapter.assessment_description = row.assessment;
+
+UNWIND [
+  {
+    id: "navigate-prml-platform",
+    title: "Navigate the PRML platform",
+    description: "Learn how the global navigation, chapter workspace, studios, repository guidance, and AI assistant fit together."
+  },
+  {
+    id: "use-chapter-reading-workspace",
+    title: "Use the chapter reading workspace",
+    description: "Move through chapter overview, lessons, theory, experiments, and assessment in a topic-focused learning flow."
+  },
+  {
+    id: "use-repository-guidance",
+    title: "Use repository guidance",
+    description: "Ask the global assistant to find chapters, topics, studios, capabilities, and prerequisites relevant to a learning or modeling goal."
+  },
+  {
+    id: "use-ai-assistant",
+    title: "Use the AI assistant",
+    description: "Ask the Bishop tutor for chapter or concept explanations, derivations, assumptions, examples, and next-step guidance."
+  },
+  {
+    id: "use-linear-model-studios",
+    title: "Use the linear model studios",
+    description: "Configure a regression or classification experiment, load data, train a model, inspect results, export it, and test it."
+  },
+  {
+    id: "use-neural-network-studio",
+    title: "Use the neural network studio",
+    description: "Configure neural-network data and architecture, train and inspect learning behavior, export a model, and test predictions."
+  },
+  {
+    id: "use-graphical-model-studio",
+    title: "Use the graphical model studio",
+    description: "Choose a graphical representation, define variables and structure, learn or import probabilities, run inference, and interpret results cautiously."
+  },
+  {
+    id: "complete-prml-user-journey",
+    title: "Complete an end-to-end PRML user journey",
+    description: "Combine reading, repository guidance, AI explanation, practical studio work, saved-model testing, and reflection."
+  },
+  {
+    id: "test-linear-model",
+    title: "Test a saved linear model",
+    description: "Select an exported linear model, inspect its saved inputs and targets, use held-out rows or enter values, then predict or evaluate."
+  },
+  {
+    id: "test-neural-network",
+    title: "Test a saved neural network",
+    description: "Select an exported neural-network artifact, load held-out test data or enter inputs, predict, compare an answer, and evaluate the test set."
+  },
+  {
+    id: "test-graphical-model",
+    title: "Test a saved graphical model",
+    description: "Select an exported graphical model, choose a query variable and evidence, run supported inference, and interpret the posterior marginal."
+  }
+] AS row
+MERGE (goal:Goal {id: row.id})
+SET goal.title = row.title,
+    goal.description = row.description;
+
+UNWIND [
+  {
+    id: "navigate-prml-platform:1",
+    goalId: "navigate-prml-platform",
+    order: 1,
+    title: "Start from the global navigation",
+    page: "Global PRML App",
+    route: "/",
+    instructions: "Use the left menu for chapters and major studios. Use the global assistant icon for repository-wide guidance and the tutor icon for AI help."
+  },
+  {
+    id: "navigate-prml-platform:2",
+    goalId: "navigate-prml-platform",
+    order: 2,
+    title: "Choose a learning or modeling destination",
+    page: "Global PRML App",
+    route: "/learn",
+    instructions: "Choose a chapter for structured study or a studio for practical data/model work. Use guidance if you are unsure which destination matches your goal."
+  },
+  {
+    id: "navigate-prml-platform:3",
+    goalId: "navigate-prml-platform",
+    order: 3,
+    title: "Move between explanation and practice",
+    page: "Chapter Workspace",
+    route: "/chapters/1",
+    instructions: "Read theory and key ideas, open a relevant topic or lesson, run an available experiment, then return to assessment or the tutor."
+  },
+  {
+    id: "use-chapter-reading-workspace:1",
+    goalId: "use-chapter-reading-workspace",
+    order: 1,
+    title: "Open a chapter",
+    page: "Chapter Workspace",
+    route: "/chapters/1",
+    instructions: "Select a chapter from the roadmap or left navigation. Review its description, themes, topics, prerequisites, and objectives."
+  },
+  {
+    id: "use-chapter-reading-workspace:2",
+    goalId: "use-chapter-reading-workspace",
+    order: 2,
+    title: "Explore its topics",
+    page: "Chapter Lessons",
+    route: "/chapters/1/topics/ch1-polynomial-curve-fitting",
+    instructions: "Open a topic to read its overview, key ideas, misconceptions, examples, and related concepts. Topic routes are available for each seeded chapter topic."
+  },
+  {
+    id: "use-chapter-reading-workspace:3",
+    goalId: "use-chapter-reading-workspace",
+    order: 3,
+    title: "Use the learning tabs",
+    page: "Chapter Workspace",
+    route: "/chapters/1",
+    instructions: "Use Theory for explanations and equations, Experiments for suggested investigations, Lessons for the learning sequence, and Assessment for knowledge checks."
+  },
+  {
+    id: "use-repository-guidance:1",
+    goalId: "use-repository-guidance",
+    order: 1,
+    title: "Open repository guidance",
+    page: "Repository Intelligence",
+    route: "/",
+    instructions: "Open the global assistant panel from the Hub icon. It uses the current page as context."
+  },
+  {
+    id: "use-repository-guidance:2",
+    goalId: "use-repository-guidance",
+    order: 2,
+    title: "Describe a learning or modeling goal",
+    page: "Repository Intelligence",
+    route: "/",
+    instructions: "Enter a specific request, such as support vector machines, Gaussian process regression, or train a classifier. Guidance should identify a relevant topic or capability."
+  },
+  {
+    id: "use-repository-guidance:3",
+    goalId: "use-repository-guidance",
+    order: 3,
+    title: "Review required inputs",
+    page: "Repository Intelligence",
+    route: "/",
+    instructions: "Use the displayed required-input summary before opening a route. For learning topics this may be only a question or optional experiment parameters; for studios it will include data/model choices."
+  },
+  {
+    id: "use-repository-guidance:4",
+    goalId: "use-repository-guidance",
+    order: 4,
+    title: "Open or continue a matched route",
+    page: "Repository Intelligence",
+    route: "/",
+    instructions: "Open the suggested chapter topic or studio, then remain in that workspace and refine the request if the match is too broad."
+  },
+  {
+    id: "use-ai-assistant:1",
+    goalId: "use-ai-assistant",
+    order: 1,
+    title: "Open the Bishop tutor",
+    page: "Global Assistant",
+    route: "/",
+    instructions: "Open the Tutor mode in the shared assistant panel. If Gemini is not configured, the app will return a configuration or tutor-service error."
+  },
+  {
+    id: "use-ai-assistant:2",
+    goalId: "use-ai-assistant",
+    order: 2,
+    title: "Provide chapter or concept context",
+    page: "Global Assistant",
+    route: "/",
+    instructions: "Ask from a chapter/topic or studio page so the tutor receives page and concept context. Include the formula, assumption, or result you want explained."
+  },
+  {
+    id: "use-ai-assistant:3",
+    goalId: "use-ai-assistant",
+    order: 3,
+    title: "Request focused help",
+    page: "Global Assistant",
+    route: "/",
+    instructions: "Ask for an intuitive explanation, Bishop-style derivation, assumptions, a worked example, misconceptions, or the next suggested topic."
+  },
+  {
+    id: "use-linear-model-studios:1",
+    goalId: "use-linear-model-studios",
+    order: 1,
+    title: "Choose a model task",
+    page: "Linear Models",
+    route: "/linear-models",
+    instructions: "Choose regression or classification. The required target type differs: continuous targets suit regression; labels or binned labels suit classification."
+  },
+  {
+    id: "use-linear-model-studios:2",
+    goalId: "use-linear-model-studios",
+    order: 2,
+    title: "Configure and load data",
+    page: "Linear Model Studio",
+    route: "/linear-models/regression",
+    instructions: "Select numeric input features, a target, train-row policy, solver, and model options, then load the dataset."
+  },
+  {
+    id: "use-linear-model-studios:3",
+    goalId: "use-linear-model-studios",
+    order: 3,
+    title: "Train and interpret",
+    page: "Linear Model Studio",
+    route: "/linear-models/regression",
+    instructions: "Train the model and review predictions and metrics. Separate data leakage, overfitting, and preprocessing limitations in your interpretation."
+  },
+  {
+    id: "use-linear-model-studios:4",
+    goalId: "use-linear-model-studios",
+    order: 4,
+    title: "Export and test",
+    page: "Linear Model Tester",
+    route: "/linear-models/test",
+    instructions: "Export a trained model and open the tester to choose it, select or provide test input, run prediction, and inspect available evaluation."
+  },
+  {
+    id: "use-neural-network-studio:1",
+    goalId: "use-neural-network-studio",
+    order: 1,
+    title: "Configure data and task",
+    page: "Neural Network Studio",
+    route: "/neural-network",
+    instructions: "Select features and target columns, identify task type, and choose train/validation/test rows or available dataset options."
+  },
+  {
+    id: "use-neural-network-studio:2",
+    goalId: "use-neural-network-studio",
+    order: 2,
+    title: "Configure architecture and train",
+    page: "Neural Network Studio",
+    route: "/neural-network",
+    instructions: "Set hidden units/layers, activations, epochs, learning rate, and other supported options before starting training."
+  },
+  {
+    id: "use-neural-network-studio:3",
+    goalId: "use-neural-network-studio",
+    order: 3,
+    title: "Inspect and test",
+    page: "Neural Network Studio",
+    route: "/neural-network",
+    instructions: "Review loss/validation behavior and uncertainty or Hessian features when supported. Export and test a saved model separately."
+  },
+  {
+    id: "use-graphical-model-studio:1",
+    goalId: "use-graphical-model-studio",
+    order: 1,
+    title: "Choose a graphical representation",
+    page: "Graphical Models Studio",
+    route: "/graphical-models",
+    instructions: "Choose Bayesian network, Markov random field, or factor graph according to the dependency assumptions you want to represent."
+  },
+  {
+    id: "use-graphical-model-studio:2",
+    goalId: "use-graphical-model-studio",
+    order: 2,
+    title: "Define variables and structure",
+    page: "Graphical Models Studio",
+    route: "/graphical-models",
+    instructions: "Add variables and states, then add directed or represented edges. Seed knowledge describes concepts; retail observations are the available route for learning CPTs where supported."
+  },
+  {
+    id: "use-graphical-model-studio:3",
+    goalId: "use-graphical-model-studio",
+    order: 3,
+    title: "Learn, import, or configure probabilities",
+    page: "Graphical Models Studio",
+    route: "/graphical-models",
+    instructions: "Use built-in learning/data tools where available or import a validated external-agent model. Confirm variables, states, factors, and normalization."
+  },
+  {
+    id: "use-graphical-model-studio:4",
+    goalId: "use-graphical-model-studio",
+    order: 4,
+    title: "Run inference and interpret",
+    page: "Graphical Models Studio",
+    route: "/graphical-models",
+    instructions: "Set a query and evidence, run inference, and interpret results as statistical associations unless a causal interpretation is justified."
+  },
+  {
+    id: "complete-prml-user-journey:1",
+    goalId: "complete-prml-user-journey",
+    order: 1,
+    title: "Frame the question",
+    page: "Repository Intelligence",
+    route: "/",
+    instructions: "State whether the goal is learning, explanation, comparison, prediction, inference, or model testing."
+  },
+  {
+    id: "complete-prml-user-journey:2",
+    goalId: "complete-prml-user-journey",
+    order: 2,
+    title: "Find relevant knowledge",
+    page: "Chapter Workspace",
+    route: "/chapters/1",
+    instructions: "Use repository guidance or the chapter/topic workspace to identify prerequisites, concepts, topics, equations, and related material."
+  },
+  {
+    id: "complete-prml-user-journey:3",
+    goalId: "complete-prml-user-journey",
+    order: 3,
+    title: "Ask for clarification",
+    page: "Global Assistant",
+    route: "/",
+    instructions: "Use the AI assistant to explain notation or assumptions and identify what information or data is required."
+  },
+  {
+    id: "complete-prml-user-journey:4",
+    goalId: "complete-prml-user-journey",
+    order: 4,
+    title: "Perform practical work",
+    page: "Appropriate PRML Studio",
+    route: "/linear-models",
+    instructions: "Open the matched studio, prepare valid inputs, run the supported workflow, and inspect outputs rather than treating every result as a final causal answer."
+  },
+  {
+    id: "complete-prml-user-journey:5",
+    goalId: "complete-prml-user-journey",
+    order: 5,
+    title: "Reflect and continue",
+    page: "Chapter Workspace",
+    route: "/chapters/1",
+    instructions: "Complete assessment/reflection, record limitations, revisit prerequisites or related topics, and save/export only supported artifacts."
+  }
+] AS row
+MERGE (step:GuideStep {id: row.id})
+SET step.order = row.order,
+    step.title = row.title,
+    step.instructions = row.instructions
+WITH row, step
+MATCH (goal:Goal {id: row.goalId})
+MERGE (goal)-[:HAS_STEP {order: row.order}]->(step)
+MERGE (page:AppPage {route: row.route})
+SET page.name = row.page
+MERGE (step)-[:OPENS]->(page);
+
+UNWIND [
+  {
+    id: "test-linear-model:1",
+    goalId: "test-linear-model",
+    order: 1,
+    title: "Train or export a model",
+    page: "Linear Models",
+    route: "/linear-models",
+    instructions: "Open a regression or classification studio. Configure and train a model, then export it; otherwise the tester will show no saved models."
+  },
+  {
+    id: "test-linear-model:2",
+    goalId: "test-linear-model",
+    order: 2,
+    title: "Select the saved model",
+    page: "Linear Model Tester",
+    route: "/linear-models/test",
+    instructions: "Choose one saved artifact. Read the displayed feature names, target names, model type, and polynomial degree because they define the accepted inputs."
+  },
+  {
+    id: "test-linear-model:3",
+    goalId: "test-linear-model",
+    order: 3,
+    title: "Choose an example or enter inputs",
+    page: "Linear Model Tester",
+    route: "/linear-models/test",
+    instructions: "Select a held-out row to populate exact saved features and show known targets, or enter manual values. Match units/ranges and target type to the training data."
+  },
+  {
+    id: "test-linear-model:4",
+    goalId: "test-linear-model",
+    order: 4,
+    title: "Predict or evaluate",
+    page: "Linear Model Tester",
+    route: "/linear-models/test",
+    instructions: "Use Predict for one example or Evaluate held-out set for aggregate metrics. For classification, set a threshold only if the saved model supports probability/threshold interpretation."
+  },
+  {
+    id: "test-neural-network:1",
+    goalId: "test-neural-network",
+    order: 1,
+    title: "Export a trained network",
+    page: "Neural Network Studio",
+    route: "/neural-network",
+    instructions: "Train and export a supported neural-network artifact. The tester cannot evaluate an unsaved or unavailable model."
+  },
+  {
+    id: "test-neural-network:2",
+    goalId: "test-neural-network",
+    order: 2,
+    title: "Select the saved artifact",
+    page: "Neural Network Tester",
+    route: "/neural-network/test",
+    instructions: "Choose the artifact and inspect its task type, architecture, input features, targets, and number of held-out test examples."
+  },
+  {
+    id: "test-neural-network:3",
+    goalId: "test-neural-network",
+    order: 3,
+    title: "Load a held-out row or enter values",
+    page: "Neural Network Tester",
+    route: "/neural-network/test",
+    instructions: "Loading a held-out row fills all saved input fields and shows actual targets. Manual values should use the artifact's feature order and preprocessing assumptions."
+  },
+  {
+    id: "test-neural-network:4",
+    goalId: "test-neural-network",
+    order: 4,
+    title: "Predict and evaluate",
+    page: "Neural Network Tester",
+    route: "/neural-network/test",
+    instructions: "Run Predict for an example and compare a regression prediction with the held-out answer when available. Use Evaluate test set for aggregate held-out performance."
+  },
+  {
+    id: "test-graphical-model:1",
+    goalId: "test-graphical-model",
+    order: 1,
+    title: "Export or save a graphical model",
+    page: "Graphical Models Studio",
+    route: "/graphical-models",
+    instructions: "Create, learn, or import a supported graphical model and save/export it before opening the tester."
+  },
+  {
+    id: "test-graphical-model:2",
+    goalId: "test-graphical-model",
+    order: 2,
+    title: "Select the saved model",
+    page: "Graphical Model Tester",
+    route: "/graphical-models/test",
+    instructions: "Choose the saved model and inspect its variables and states. State names must match evidence/query selections."
+  },
+  {
+    id: "test-graphical-model:3",
+    goalId: "test-graphical-model",
+    order: 3,
+    title: "Choose query and evidence",
+    page: "Graphical Model Tester",
+    route: "/graphical-models/test",
+    instructions: "Select one query variable and optional states for evidence variables. Leave an evidence variable unobserved if no value is known."
+  },
+  {
+    id: "test-graphical-model:4",
+    goalId: "test-graphical-model",
+    order: 4,
+    title: "Run inference and interpret",
+    page: "Graphical Model Tester",
+    route: "/graphical-models/test",
+    instructions: "Run exact or supported approximate inference. Interpret the posterior marginal as model-based statistical inference, not proven causality."
+  }
+] AS row
+MERGE (step:GuideStep {id: row.id})
+SET step.order = row.order,
+    step.title = row.title,
+    step.instructions = row.instructions
+WITH row, step
+MATCH (goal:Goal {id: row.goalId})
+MERGE (goal)-[:HAS_STEP {order: row.order}]->(step)
+MERGE (page:AppPage {route: row.route})
+SET page.name = row.page
+MERGE (step)-[:OPENS]->(page);

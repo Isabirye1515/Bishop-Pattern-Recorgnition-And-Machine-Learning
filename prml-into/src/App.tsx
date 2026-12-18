@@ -22,6 +22,13 @@ import ChapterWorkspace from './components/ChapterWorkspace';
 import GraphicalModelsStudio from './components/graphs/GraphicalModelsStudio';
 import GraphicalModelTestPage from './components/graphs/GraphicalModelTestPage';
 
+function LearnPdfRedirect() {
+   useEffect(() => {
+     window.location.replace('/Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf');
+   }, []);
+   return null;
+}
+
 function App() {
    const [houses, setHouses] = useState<MelbourneHouse[]>([]);
      useEffect(() => {
@@ -42,7 +49,7 @@ function App() {
       <HeaderPage />
       <Routes>
         <Route path='/' element={<Introduction/>} />
-        <Route path='/learn' element={<ChapterWorkspace />} />
+        <Route path='/learn' element={<LearnPdfRedirect />} />
         <Route path='/chapters/:chapterId' element={<ChapterWorkspace />} />
         <Route path='/chapters/:chapterId/topics/:topicId' element={<ChapterWorkspace />} />
         <Route path='/scatter-graph' element={<HousePriceChart houses={houses} />} />

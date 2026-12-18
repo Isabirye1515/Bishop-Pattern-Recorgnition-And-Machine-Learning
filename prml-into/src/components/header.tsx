@@ -14,6 +14,15 @@ import {
   MenuItem,
   Collapse,
   Tooltip,
+  FormControlLabel,
+  Switch,
+  Dialog,
+  DialogTitle,
+  DialogContent,
+  DialogActions,
+  TextField,
+  Alert,
+  Button,
 } from "@mui/material";
 
 import MenuIcon from "@mui/icons-material/Menu";
@@ -119,6 +128,73 @@ const HeaderPage = () => {
 
   const [intelligenceInitialTab, setIntelligenceInitialTab] =
     React.useState(0);
+  const [apiKeyDialogOpen, setApiKeyDialogOpen] = React.useState(false);
+  const [apiKeyValue, setApiKeyValue] = React.useState("");
+  const [apiKeySaving, setApiKeySaving] = React.useState(false);
+  const [apiKeyMessage, setApiKeyMessage] = React.useState("");
+  const [refreshCommandCopied, setRefreshCommandCopied] = React.useState(false);
+  const [contextGuidanceEnabled, setContextGuidanceEnabled] =
+    React.useState(() => localStorage.getItem("prml-context-guidance") === "true");
+
+  const saveApiKey = async () => {
+    setApiKeySaving(true);
+    setApiKeyMessage("");
+    try {
+      const payload = {
+        gemini_api_key: apiKeyValue,
+        google_api_key: apiKeyValue,
+      };
+      const response = await fetch("/api/system/configuration", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Could not save configuration.");
+      setApiKeyMessage(result.database_restart_required
+        ? "Saved. Neo4j credentials may require container/user migration."
+        : "Saved and active for this backend process. Run scripts/refresh-api-key.sh for a container environment refresh.");
+      setApiKeyValue("");
+      setRefreshCommandCopied(false);
+    } catch (error) {
+      setApiKeyMessage(error instanceof Error ? error.message : "Could not save API key.");
+    } finally {
+      setApiKeySaving(false);
+    }
+  };
+
+  const copyRefreshCommand = async () => {
+    const command = "./scripts/refresh-api-key.sh";
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(command);
+      } else {
+        const textarea = document.createElement("textarea");
+        textarea.value = command;
+        textarea.style.position = "fixed";
+        textarea.style.opacity = "0";
+        document.body.appendChild(textarea);
+        textarea.select();
+        const copied = document.execCommand("copy");
+        textarea.remove();
+        if (!copied) throw new Error("Copy command failed.");
+      }
+      setRefreshCommandCopied(true);
+    } catch {
+      setRefreshCommandCopied(false);
+    }
+  };
+
+  React.useEffect(() => {
+    localStorage.setItem("prml-context-guidance", String(contextGuidanceEnabled));
+  }, [contextGuidanceEnabled]);
+
+  React.useEffect(() => {
+    if (contextGuidanceEnabled) {
+      setIntelligenceInitialTab(5);
+      setIntelligenceOpen(true);
+    }
+  }, [location.pathname, contextGuidanceEnabled]);
 
   const handleMenu = (
     event: React.MouseEvent<HTMLElement>
@@ -271,6 +347,25 @@ const HeaderPage = () => {
                 <MenuItem onClick={handleClose}>
                   My account
                 </MenuItem>
+                <MenuItem disableRipple sx={{ cursor: "default" }}>
+                  <FormControlLabel
+                    control={
+                      <Switch
+                        checked={contextGuidanceEnabled}
+                        onChange={(event) => setContextGuidanceEnabled(event.target.checked)}
+                      />
+                    }
+                    label="Context guidance"
+                  />
+                </MenuItem>
+                <MenuItem
+                  onClick={() => {
+                    handleClose();
+                    setApiKeyDialogOpen(true);
+                  }}
+                >
+                  API key settings
+                </MenuItem>
               </Menu>
             </div>
           )}
@@ -350,7 +445,58 @@ const HeaderPage = () => {
         path={location.pathname}
         navigate={navigate}
         initialTab={intelligenceInitialTab}
+        contextGuidanceEnabled={contextGuidanceEnabled}
       />
+      <Dialog open={apiKeyDialogOpen} onClose={() => setApiKeyDialogOpen(false)} fullWidth maxWidth="sm">
+        <DialogTitle>Gemini / Google API key</DialogTitle>
+        <DialogContent>
+          <TextField
+            fullWidth
+            type="password"
+            label="API key"
+            value={apiKeyValue}
+            onChange={(event) => setApiKeyValue(event.target.value)}
+            sx={{ mt: 1 }}
+            helperText="Saved to both GEMINI_API_KEY and GOOGLE_API_KEY."
+          />
+          {apiKeyMessage && (
+            <Alert severity={apiKeyMessage.startsWith("Could") || apiKeyMessage.includes("Could") ? "error" : "success"} sx={{ mt: 2 }}>
+              {apiKeyMessage}
+            </Alert>
+          )}
+          {apiKeyMessage && apiKeyMessage.startsWith("Saved") && (
+            <Box sx={{ mt: 2 }}>
+              <Typography variant="caption" color="text.secondary">
+                Run this command in the repository root for a container environment refresh:
+              </Typography>
+              <Box
+                sx={{
+                  mt: 0.75,
+                  display: "flex",
+                  alignItems: "center",
+                  gap: 1,
+                  p: 1,
+                  borderRadius: 2,
+                  bgcolor: "grey.100",
+                }}
+              >
+                <Typography component="code" sx={{ flex: 1, overflowWrap: "anywhere" }}>
+                  ./scripts/refresh-api-key.sh
+                </Typography>
+                <Button size="small" variant="outlined" onClick={copyRefreshCommand}>
+                  {refreshCommandCopied ? "Copied" : "Copy"}
+                </Button>
+              </Box>
+            </Box>
+          )}
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setApiKeyDialogOpen(false)}>Close</Button>
+          <Button variant="contained" disabled={apiKeySaving || !apiKeyValue.trim()} onClick={saveApiKey}>
+            {apiKeySaving ? "Saving..." : "Save credentials"}
+          </Button>
+        </DialogActions>
+      </Dialog>
     </>
   );
 };

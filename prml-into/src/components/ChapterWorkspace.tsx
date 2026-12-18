@@ -59,6 +59,7 @@ export default function ChapterWorkspace() {
   const requestedId = Number(chapterId ?? 1);
   const chapter = PRML_CHAPTERS.find((item) => item.id === requestedId) ?? PRML_CHAPTERS[0];
   const [tab, setTab] = useState(0);
+  const [topicTab, setTopicTab] = useState(0);
   const [tutorOpen, setTutorOpen] = useState(false);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
@@ -77,6 +78,7 @@ export default function ChapterWorkspace() {
   }, [completed]);
 
   useEffect(() => setTab(0), [chapter.id]);
+  useEffect(() => setTopicTab(0), [topicId]);
 
   useEffect(() => {
     if (topicId) setTab(1);
@@ -343,44 +345,117 @@ export default function ChapterWorkspace() {
                             <CardContent>
                               <Chip label="Selected topic" color="primary" size="small" sx={{ mb: 1 }} />
                               <Typography variant="h5">{selectedTopic.title}</Typography>
-                              {selectedTopic.overview && (
-                                <Typography sx={{ mt: 2 }}>{selectedTopic.overview}</Typography>
+                              <Tabs
+                                value={topicTab}
+                                onChange={(_, value) => setTopicTab(value)}
+                                variant="scrollable"
+                                sx={{ mt: 2, borderBottom: "1px solid", borderColor: "divider" }}
+                              >
+                                {["Overview", "Theory", "Experiment", "Assessment"].map((label) => (
+                                  <Tab key={label} label={label} sx={{ textTransform: "none", fontWeight: 700 }} />
+                                ))}
+                              </Tabs>
+
+                              {topicTab === 0 && (
+                                <Box sx={{ mt: 2.5 }}>
+                                  {selectedTopic.overview && (
+                                    <Card variant="outlined" sx={{ mb: 2, bgcolor: "primary.50" }}>
+                                      <CardContent>
+                                        <Typography variant="h6" gutterBottom>Topic overview</Typography>
+                                        <Typography>{selectedTopic.overview}</Typography>
+                                      </CardContent>
+                                    </Card>
+                                  )}
+                                  {selectedTopic.key_ideas?.length ? (
+                                    <Card variant="outlined" sx={{ mb: 2 }}>
+                                      <CardContent>
+                                        <Typography variant="h6" gutterBottom>Key ideas</Typography>
+                                        {selectedTopic.key_ideas.map((idea) => (
+                                          <Typography component="li" key={idea} sx={{ ml: 2, mb: 0.5 }}>{idea}</Typography>
+                                        ))}
+                                      </CardContent>
+                                    </Card>
+                                  ) : null}
+                                  {selectedTopic.connections?.length ? (
+                                    <Typography color="text.secondary">
+                                      Related concepts: {selectedTopic.connections.join(", ")}
+                                    </Typography>
+                                  ) : null}
+                                </Box>
                               )}
-                              {selectedTopic.key_ideas?.length ? (
-                                <Box sx={{ mt: 2 }}>
-                                  <Typography variant="subtitle2">Key ideas</Typography>
-                                  {selectedTopic.key_ideas.map((idea) => (
-                                    <Typography component="li" variant="body2" key={idea} sx={{ ml: 2 }}>{idea}</Typography>
-                                  ))}
-                                </Box>
-                              ) : null}
-                              {selectedTopic.examples?.length ? (
-                                <Box sx={{ mt: 2 }}>
-                                  <Typography variant="subtitle2">Examples</Typography>
-                                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
-                                    {selectedTopic.examples.map((example) => <Chip key={example} label={example} size="small" />)}
-                                  </Box>
-                                </Box>
-                              ) : null}
-                              {selectedTopic.misconceptions?.length ? (
-                                <Box sx={{ mt: 2 }}>
-                                  <Typography variant="subtitle2">Common misconceptions</Typography>
-                                  {selectedTopic.misconceptions.map((item) => (
-                                    <Typography component="li" variant="body2" key={item} sx={{ ml: 2 }}>{item}</Typography>
-                                  ))}
-                                </Box>
-                              ) : null}
-                              {selectedTopic.connections?.length ? (
-                                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
-                                  Related concepts: {selectedTopic.connections.join(", ")}
-                                </Typography>
-                              ) : null}
-                              <Typography sx={{ mt: 1 }}>{selectedTopic.theory}</Typography>
-                              <Divider sx={{ my: 2 }} />
-                              <Typography variant="subtitle2">Experiment</Typography>
-                              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{selectedTopic.experiment}</Typography>
-                              <Typography variant="subtitle2">Assessment</Typography>
-                              <Typography variant="body2" color="text.secondary">{selectedTopic.assessment}</Typography>
+
+                              {topicTab === 1 && (
+                                <Grid container spacing={2} sx={{ mt: 0.5 }}>
+                                  <Grid size={{ xs: 12, md: 7 }}>
+                                    <Card variant="outlined" sx={{ height: "100%" }}>
+                                      <CardContent>
+                                        <Typography variant="h6" gutterBottom>Foundations and theory</Typography>
+                                        <Typography>{selectedTopic.theory || "Theory details are not seeded for this topic."}</Typography>
+                                      </CardContent>
+                                    </Card>
+                                  </Grid>
+                                  <Grid size={{ xs: 12, md: 5 }}>
+                                    <Card variant="outlined" sx={{ height: "100%" }}>
+                                      <CardContent>
+                                        <Typography variant="h6" gutterBottom>Common misconceptions</Typography>
+                                        {selectedTopic.misconceptions?.length ? selectedTopic.misconceptions.map((item) => (
+                                          <Typography component="li" key={item} sx={{ ml: 2, mb: 0.75 }}>{item}</Typography>
+                                        )) : <Typography color="text.secondary">No misconceptions are seeded for this topic.</Typography>}
+                                      </CardContent>
+                                    </Card>
+                                  </Grid>
+                                  {selectedTopic.examples?.length ? (
+                                    <Grid size={{ xs: 12 }}>
+                                      <Card variant="outlined">
+                                        <CardContent>
+                                          <Typography variant="h6" gutterBottom>Worked contexts and examples</Typography>
+                                          <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.75 }}>
+                                            {selectedTopic.examples.map((example) => (
+                                              <Chip key={example} label={example} variant="outlined" />
+                                            ))}
+                                          </Box>
+                                        </CardContent>
+                                      </Card>
+                                    </Grid>
+                                  ) : null}
+                                </Grid>
+                              )}
+
+                              {topicTab === 2 && (
+                                <Card variant="outlined" sx={{ mt: 2.5 }}>
+                                  <CardContent>
+                                    <Typography variant="h6" gutterBottom>Experiment</Typography>
+                                    <Typography>{selectedTopic.experiment || "No experiment is seeded for this topic."}</Typography>
+                                    {selectedTopic.examples?.length ? (
+                                      <>
+                                        <Divider sx={{ my: 2 }} />
+                                        <Typography variant="subtitle2" gutterBottom>Suggested contexts</Typography>
+                                        {selectedTopic.examples.map((example) => (
+                                          <Typography component="li" key={example} sx={{ ml: 2 }}>{example}</Typography>
+                                        ))}
+                                      </>
+                                    ) : null}
+                                  </CardContent>
+                                </Card>
+                              )}
+
+                              {topicTab === 3 && (
+                                <Card variant="outlined" sx={{ mt: 2.5 }}>
+                                  <CardContent>
+                                    <Typography variant="h6" gutterBottom>Assessment</Typography>
+                                    <Typography>{selectedTopic.assessment || "No assessment prompt is seeded for this topic."}</Typography>
+                                    {selectedTopic.key_ideas?.length ? (
+                                      <>
+                                        <Divider sx={{ my: 2 }} />
+                                        <Typography variant="subtitle2" gutterBottom>Use these ideas in your answer</Typography>
+                                        {selectedTopic.key_ideas.map((idea) => (
+                                          <Typography component="li" key={idea} sx={{ ml: 2 }}>{idea}</Typography>
+                                        ))}
+                                      </>
+                                    ) : null}
+                                  </CardContent>
+                                </Card>
+                              )}
                             </CardContent>
                           </Card>
                         ) : (

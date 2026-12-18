@@ -65,6 +65,106 @@ app.register_blueprint(create_graphical_models_blueprint(MODELS_DIR))
 app.register_blueprint(create_workflow_blueprint())
 app.register_blueprint(create_knowledge_graph_blueprint())
 
+
+def _upsert_env_line(contents, key, value):
+    escaped = value.replace("'", "'\\''")
+    line = f"{key}='{escaped}'"
+    pattern = re.compile(rf"(?m)^{re.escape(key)}=.*$")
+    if pattern.search(contents):
+        return pattern.sub(line, contents)
+    if contents and not contents.endswith("\n"):
+        contents += "\n"
+    return contents + line + "\n"
+
+
+PROJECT_ENV_PATH = Path(__file__).resolve().parent / ".env"
+
+
+@app.post("/api/system/api-key")
+def system_api_key():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON request body is required."}), 400
+    provider = payload.get("provider")
+    api_key = payload.get("api_key")
+    restart = payload.get("restart", True) is True
+    if provider not in {"gemini", "google"}:
+        return jsonify({"error": "provider must be gemini or google."}), 400
+    if not isinstance(api_key, str) or not api_key.strip():
+        return jsonify({"error": "api_key must not be empty."}), 400
+    if len(api_key) > 4096:
+        return jsonify({"error": "api_key is too long."}), 400
+
+    env_path = PROJECT_ENV_PATH
+    try:
+        env_path.parent.mkdir(parents=True, exist_ok=True)
+        contents = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
+        env_key = "GEMINI_API_KEY" if provider == "gemini" else "GOOGLE_API_KEY"
+        env_path.write_text(_upsert_env_line(contents, env_key, api_key.strip()), encoding="utf-8")
+    except OSError as error:
+        app.logger.exception("Could not write project .env")
+        return jsonify({"error": f"Could not write .env: {error}"}), 500
+
+    os.environ[env_key] = api_key.strip()
+    return jsonify({
+        "saved": True,
+        "active_in_process": True,
+        "restart_required": False,
+        "message": "API key saved and active for this backend process. Run docker compose up -d --force-recreate backend for a fresh container.",
+    })
+
+
+@app.post("/api/system/configuration")
+def system_configuration():
+    payload = request.get_json(silent=True)
+    if not isinstance(payload, dict):
+        return jsonify({"error": "A JSON request body is required."}), 400
+
+    allowed = {
+        "gemini_api_key": "GEMINI_API_KEY",
+        "google_api_key": "GOOGLE_API_KEY",
+        "neo4j_username": "NEO4J_USERNAME",
+        "neo4j_password": "NEO4J_PASSWORD",
+    }
+    updates = {}
+    for field, env_key in allowed.items():
+        value = payload.get(field)
+        if value is not None:
+            if not isinstance(value, str) or not value.strip():
+                return jsonify({"error": f"{field} must not be empty."}), 400
+            if len(value) > 4096:
+                return jsonify({"error": f"{field} is too long."}), 400
+            updates[env_key] = value.strip()
+
+    if not updates:
+        return jsonify({"error": "No configuration values provided."}), 400
+
+    env_path = PROJECT_ENV_PATH
+    try:
+        env_path.parent.mkdir(parents=True, exist_ok=True)
+        contents = env_path.read_text(encoding="utf-8") if env_path.exists() else ""
+        for env_key, value in updates.items():
+            contents = _upsert_env_line(contents, env_key, value)
+        env_path.write_text(contents, encoding="utf-8")
+    except OSError as error:
+        app.logger.exception("Could not write project .env")
+        return jsonify({"error": f"Could not write .env: {error}"}), 500
+
+    for env_key, value in updates.items():
+        os.environ[env_key] = value
+
+    database_changed = "NEO4J_USERNAME" in updates or "NEO4J_PASSWORD" in updates
+    return jsonify({
+        "saved": True,
+        "active_in_process": True,
+        "database_restart_required": database_changed,
+        "message": (
+            "Database credentials saved. Neo4j may require container/user migration before they take effect."
+            if database_changed
+            else "Credentials saved and active for this backend process."
+        ),
+    })
+
 CHAPTER5_FEATURES = [
     "Rooms",
     "Distance",
@@ -1938,6 +2038,16 @@ def neural_network_mdn_api():
 @app.get("/")
 def frontend_index():
     return send_from_directory(FRONTEND_BUILD_DIR, "index.html")
+
+
+@app.get("/Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf")
+def bishop_pdf():
+    return send_from_directory(
+        Path(__file__).resolve().parent,
+        "Bishop-Pattern-Recognition-and-Machine-Learning-2006.pdf",
+        mimetype="application/pdf",
+        as_attachment=False,
+    )
 
 
 @app.get("/<path:path>")

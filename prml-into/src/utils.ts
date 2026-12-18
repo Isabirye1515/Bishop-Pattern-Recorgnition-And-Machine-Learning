@@ -83,11 +83,6 @@ export interface Chapter{
 
 }
 export const Chapters:Chapter[] = [
-  {name:"Learning Studio",
-    description:"Guided learning, equations, derivations, practice, and revision",
-    number:0,
-    link:"/learn"
-  },
   {name:"Introducing Polynomial Models",
     description:"Polynonial Models and Curve fitting",
     number:1,
@@ -115,15 +110,15 @@ export const Chapters:Chapter[] = [
      description: "Feed-forward networks, Hessians, and mixture density networks",
      link: "/neural-network",
   },
-  { name: "Kernel Methods", number: 6, description: "Dual representations and kernel-based models", link: "/learn" },
-  { name: "Sparse Kernel Machines", number: 7, description: "Support vector machines and relevance vector machines", link: "/learn" },
-  { name: "Graphical Models", number: 8, description: "Directed and undirected probabilistic graphs", link: "/learn" },
-  { name: "Mixture Models and EM", number: 9, description: "Mixtures, K-means, and the EM algorithm", link: "/learn" },
-  { name: "Approximate Inference", number: 10, description: "Variational and expectation-propagation methods", link: "/learn" },
-  { name: "Sampling Methods", number: 11, description: "Monte Carlo and Markov chain Monte Carlo", link: "/learn" },
-  { name: "Continuous Latent Variables", number: 12, description: "Principal component and latent-variable models", link: "/learn" },
-  { name: "Sequential Data", number: 13, description: "Markov models and state-space models", link: "/learn" },
-  { name: "Combining Models", number: 14, description: "Committees, boosting, and model combination", link: "/learn" }
+  { name: "Kernel Methods", number: 6, description: "Dual representations and kernel-based models", link: "/chapters/6" },
+  { name: "Sparse Kernel Machines", number: 7, description: "Support vector machines and relevance vector machines", link: "/chapters/7" },
+  { name: "Graphical Models", number: 8, description: "Directed and undirected probabilistic graphs", link: "/chapters/8" },
+  { name: "Mixture Models and EM", number: 9, description: "Mixtures, K-means, and the EM algorithm", link: "/chapters/9" },
+  { name: "Approximate Inference", number: 10, description: "Variational and expectation-propagation methods", link: "/chapters/10" },
+  { name: "Sampling Methods", number: 11, description: "Monte Carlo and Markov chain Monte Carlo", link: "/chapters/11" },
+  { name: "Continuous Latent Variables", number: 12, description: "Principal component and latent-variable models", link: "/chapters/12" },
+  { name: "Sequential Data", number: 13, description: "Markov models and state-space models", link: "/chapters/13" },
+  { name: "Combining Models", number: 14, description: "Committees, boosting, and model combination", link: "/chapters/14" }
 ]
 
 const endpoint = "/api/houses";
