@@ -275,10 +275,10 @@ def create_linear_models_blueprint(
                         )
                         y = np.digitize(raw_values.astype(float), edges[1:-1]).reshape(-1, 1)
                     elif strategy == "quantile":
-                        y = pd.qcut(
+                        y = np.asarray(pd.qcut(
                             raw_values.astype(float), q=bins, labels=False,
                             duplicates="drop",
-                        ).to_numpy().reshape(-1, 1)
+                        ), dtype=float).reshape(-1, 1)
                     else:
                         raise ValueError("binning must be quantile or equal_width.")
                 else:
