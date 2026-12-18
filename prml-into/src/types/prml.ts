@@ -14,6 +14,11 @@ export interface PrmlChapter {
   id: number;
   title: string;
   summary: string;
+  description?: string;
+  themes?: string[];
+  topics?: string[];
+  mathematicalFocus?: string;
+  applications?: string;
   objectives: string[];
   prerequisites: string[];
   lessons: PrmlLesson[];

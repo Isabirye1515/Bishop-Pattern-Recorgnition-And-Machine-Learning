@@ -1,8 +1,9 @@
 """Flask API for repository-wide workflow intelligence."""
 
+import re
 import uuid
 
-from flask import Blueprint, jsonify, request
+from flask import Blueprint, current_app, jsonify, request
 
 from .capability_registry import CAPABILITIES, get_capability
 from .intent_detector import detect_intent
@@ -65,9 +66,31 @@ def create_workflow_blueprint():
             other = [item for item in candidates if item["domain"] != context_domain]
             candidates = contextual + other
 
+        topic_routes = []
+        if text:
+            with current_app.test_client() as client:
+                topic_response = client.get("/api/knowledge/topics")
+                topic_payload = topic_response.get_json(silent=True) or {}
+            words = [word for word in re.findall(r"[a-z0-9]+", text) if len(word) >= 3]
+            for topic in topic_payload.get("topics", []):
+                searchable = " ".join([
+                    str(topic.get("title", "")),
+                    str(topic.get("theory", "")),
+                    str(topic.get("chapter_title", "")),
+                ]).lower()
+                if any(word in searchable for word in words):
+                    topic_routes.append({
+                        "id": topic["id"],
+                        "name": topic["title"],
+                        "purpose": f"Chapter {topic['chapter_number']}: {topic['chapter_title']}",
+                        "domain": "chapter_topic",
+                        "route": f"/chapters/{topic['chapter_number']}/topics/{topic['id']}",
+                        "chapter_id": topic["chapter_id"],
+                    })
+
         return jsonify({
             "intent": intent,
-            "routes": candidates[:10],
+            "routes": topic_routes[:8] or candidates[:10],
             "requires_clarification": len(candidates) == 0,
         })
 
@@ -105,8 +128,6 @@ def create_workflow_blueprint():
         parameters = payload.get("parameters", {})
         if not isinstance(parameters, dict):
             return jsonify({"error": "parameters must be an object."}), 400
-
-        from flask import current_app
 
         method = item["method"]
         endpoint = item["endpoint"]

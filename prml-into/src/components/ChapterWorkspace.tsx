@@ -20,6 +20,28 @@ import TutorChat from "./TutorChat";
 import { PRML_CHAPTERS } from "../data/chapters";
 import type { PrmlChapter } from "../types/prml";
 
+type KnowledgeChapter = {
+  id: string;
+  number: number;
+  title: string;
+  description?: string;
+  summary?: string;
+  themes?: string[];
+  topics?: string[];
+  mathematical_focus?: string;
+  applications?: string;
+  objectives?: string[];
+  prerequisites?: string[];
+  learning_topics?: Array<{
+    id: string;
+    title: string;
+    theory?: string;
+    python_lab?: string;
+    experiment?: string;
+    assessment?: string;
+  }>;
+};
+
 const chapterSource: Record<number, string> = {
   1: `def polynomial_fit(x, t, degree):
     coefficients = np.polyfit(x, t, degree)
@@ -47,13 +69,15 @@ function lessonStatus(chapter: PrmlChapter) {
 
 export default function ChapterWorkspace() {
   const navigate = useNavigate();
-  const { chapterId } = useParams();
+  const { chapterId, topicId } = useParams();
   const requestedId = Number(chapterId ?? 1);
   const chapter = PRML_CHAPTERS.find((item) => item.id === requestedId) ?? PRML_CHAPTERS[0];
   const [tab, setTab] = useState(0);
   const [tutorOpen, setTutorOpen] = useState(false);
   const [answer, setAnswer] = useState("");
   const [feedback, setFeedback] = useState("");
+  const [knowledgeChapter, setKnowledgeChapter] = useState<KnowledgeChapter | null>(null);
+  const [knowledgeAvailable, setKnowledgeAvailable] = useState(true);
   const [completed, setCompleted] = useState<string[]>(() => {
     try {
       return JSON.parse(localStorage.getItem("prml-completed-v2") ?? "[]");
@@ -67,6 +91,33 @@ export default function ChapterWorkspace() {
   }, [completed]);
 
   useEffect(() => setTab(0), [chapter.id]);
+
+  useEffect(() => {
+    if (topicId) setTab(1);
+  }, [topicId]);
+
+  useEffect(() => {
+    let active = true;
+    setKnowledgeChapter(null);
+    fetch("/api/knowledge/chapters")
+      .then((response) => {
+        if (!response.ok) throw new Error("Knowledge graph unavailable.");
+        return response.json();
+      })
+      .then((payload: { chapters?: KnowledgeChapter[] }) => {
+        if (!active) return;
+        setKnowledgeChapter(
+          (payload.chapters ?? []).find((item) => item.number === chapter.id) ?? null,
+        );
+        setKnowledgeAvailable(true);
+      })
+      .catch(() => {
+        if (active) setKnowledgeAvailable(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [chapter.id]);
 
   const progress = useMemo(
     () => Math.round((completed.length / PRML_CHAPTERS.length) * 100),
@@ -175,7 +226,74 @@ export default function ChapterWorkspace() {
                 {tab === 0 && (
                   <>
                     <Typography variant="h4" sx={{ fontWeight: 800 }} gutterBottom>{chapter.title}</Typography>
-                    <Typography color="text.secondary" sx={{ mb: 3 }}>{chapter.summary}</Typography>
+                    <Typography color="text.secondary" sx={{ mb: 3 }}>
+                      {knowledgeChapter?.description ?? chapter.summary}
+                    </Typography>
+                    {!knowledgeAvailable && (
+                      <Alert severity="info" sx={{ mb: 2 }}>
+                        The knowledge graph is unavailable. Showing the built-in chapter overview.
+                      </Alert>
+                    )}
+                    {(knowledgeChapter?.themes?.length || knowledgeChapter?.topics?.length) ? (
+                      <Grid container spacing={2} sx={{ mb: 2 }}>
+                        {knowledgeChapter.themes?.length ? (
+                          <Grid size={{ xs: 12, md: 6 }}>
+                            <Card variant="outlined" sx={{ height: "100%" }}>
+                              <CardContent>
+                                <Typography variant="h6">Themes</Typography>
+                                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 1 }}>
+                                  {knowledgeChapter.themes.map((theme) => (
+                                    <Chip key={theme} label={theme} size="small" />
+                                  ))}
+                                </Box>
+                              </CardContent>
+                            </Card>
+                          </Grid>
+                        ) : null}
+                        {knowledgeChapter.topics?.length ? (
+                          <Grid size={{ xs: 12, md: 6 }}>
+                            <Card variant="outlined" sx={{ height: "100%" }}>
+                              <CardContent>
+                                <Typography variant="h6">Topics covered</Typography>
+                                <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 1 }}>
+                                  {knowledgeChapter.topics.map((topic) => (
+                                    <Chip key={topic} label={topic} size="small" variant="outlined" />
+                                  ))}
+                                </Box>
+                              </CardContent>
+                            </Card>
+                          </Grid>
+                        ) : null}
+                      </Grid>
+                    ) : null}
+                    {(knowledgeChapter?.mathematical_focus || knowledgeChapter?.applications) ? (
+                      <Grid container spacing={2} sx={{ mb: 2 }}>
+                        {knowledgeChapter.mathematical_focus ? (
+                          <Grid size={{ xs: 12, md: 6 }}>
+                            <Card variant="outlined" sx={{ height: "100%" }}>
+                              <CardContent>
+                                <Typography variant="h6">Mathematical focus</Typography>
+                                <Typography color="text.secondary" sx={{ mt: 1 }}>
+                                  {knowledgeChapter.mathematical_focus}
+                                </Typography>
+                              </CardContent>
+                            </Card>
+                          </Grid>
+                        ) : null}
+                        {knowledgeChapter.applications ? (
+                          <Grid size={{ xs: 12, md: 6 }}>
+                            <Card variant="outlined" sx={{ height: "100%" }}>
+                              <CardContent>
+                                <Typography variant="h6">Applications</Typography>
+                                <Typography color="text.secondary" sx={{ mt: 1 }}>
+                                  {knowledgeChapter.applications}
+                                </Typography>
+                              </CardContent>
+                            </Card>
+                          </Grid>
+                        ) : null}
+                      </Grid>
+                    ) : null}
                     <Grid container spacing={2}>
                       <Grid size={{ xs: 12, md: 6 }}>
                         <Card variant="outlined" sx={{ height: "100%" }}>
@@ -206,6 +324,29 @@ export default function ChapterWorkspace() {
                 {tab === 1 && (
                   <>
                     <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Concept lessons</Typography>
+                    {topicId && knowledgeChapter?.learning_topics?.length ? (
+                      (() => {
+                        const selectedTopic = knowledgeChapter.learning_topics.find((topic) => topic.id === topicId);
+                        return selectedTopic ? (
+                          <Card variant="outlined" sx={{ mb: 3, borderColor: "primary.main" }}>
+                            <CardContent>
+                              <Chip label="Selected topic" color="primary" size="small" sx={{ mb: 1 }} />
+                              <Typography variant="h5">{selectedTopic.title}</Typography>
+                              <Typography sx={{ mt: 1 }}>{selectedTopic.theory}</Typography>
+                              <Divider sx={{ my: 2 }} />
+                              <Typography variant="subtitle2">Python lab</Typography>
+                              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{selectedTopic.python_lab}</Typography>
+                              <Typography variant="subtitle2">Experiment</Typography>
+                              <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>{selectedTopic.experiment}</Typography>
+                              <Typography variant="subtitle2">Assessment</Typography>
+                              <Typography variant="body2" color="text.secondary">{selectedTopic.assessment}</Typography>
+                            </CardContent>
+                          </Card>
+                        ) : (
+                          <Alert severity="warning" sx={{ mb: 2 }}>The requested topic could not be found in this chapter.</Alert>
+                        );
+                      })()
+                    ) : null}
                     {chapter.lessons.map((lesson) => (
                       <Card variant="outlined" key={lesson.title} sx={{ mb: 1.5 }}>
                         <CardContent sx={{ display: "flex", alignItems: "center", gap: 2 }}>
@@ -220,6 +361,21 @@ export default function ChapterWorkspace() {
                         </CardContent>
                       </Card>
                     ))}
+                    {knowledgeChapter?.learning_topics?.map((topic) => (
+                      <Card
+                        variant="outlined"
+                        key={topic.id}
+                        sx={{ mb: 1.5, cursor: "pointer" }}
+                        onClick={() => navigate(`/chapters/${chapter.id}/topics/${topic.id}`)}
+                      >
+                        <CardContent>
+                          <Typography variant="subtitle1" sx={{ fontWeight: 700 }}>{topic.title}</Typography>
+                          <Typography variant="body2" color="text.secondary">
+                            Open theory, Python lab, experiment, and assessment.
+                          </Typography>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </>
                 )}
 
@@ -231,13 +387,37 @@ export default function ChapterWorkspace() {
                         <CardContent><Equation latex={equation} block /></CardContent>
                       </Card>
                     ))}
+                    {knowledgeChapter?.learning_topics?.map((topic) => (
+                      <Card variant="outlined" sx={{ mb: 2 }} key={topic.id}>
+                        <CardContent>
+                          <Typography variant="h6">{topic.title}</Typography>
+                          <Typography color="text.secondary" sx={{ mt: 1 }}>{topic.theory}</Typography>
+                        </CardContent>
+                      </Card>
+                    ))}
                   </>
                 )}
 
                 {tab === 3 && (
                   <>
                     <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Python implementation laboratory</Typography>
-                    {chapterSource[chapter.id] ? (
+                    {knowledgeChapter?.learning_topics?.length ? (
+                      knowledgeChapter.learning_topics.map((topic) => (
+                        <Card variant="outlined" sx={{ mb: 2 }} key={topic.id}>
+                          <CardContent>
+                            <Typography variant="h6">{topic.title}</Typography>
+                            <TextField
+                              fullWidth
+                              multiline
+                              minRows={3}
+                              value={topic.python_lab ?? ""}
+                              slotProps={{ htmlInput: { readOnly: true } }}
+                              sx={{ mt: 1, "& textarea": { fontFamily: "monospace", fontSize: 14 } }}
+                            />
+                          </CardContent>
+                        </Card>
+                      ))
+                    ) : chapterSource[chapter.id] ? (
                       <>
                         <Alert severity="info" sx={{ mb: 2 }}>
                           This lesson uses a read-only first-principles example. Arbitrary Python is not executed inside the Flask process.
@@ -262,7 +442,22 @@ export default function ChapterWorkspace() {
                 {tab === 4 && (
                   <>
                     <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Interactive experiments</Typography>
-                    {chapter.lessons.filter((lesson) => lesson.labLink).length > 0 ? (
+                    {knowledgeChapter?.learning_topics?.length ? (
+                      <Grid container spacing={2}>
+                        {knowledgeChapter.learning_topics.map((topic) => (
+                          <Grid size={{ xs: 12, sm: 6 }} key={topic.id}>
+                            <Card variant="outlined" sx={{ height: "100%" }}>
+                              <CardContent>
+                                <Typography variant="h6">{topic.title}</Typography>
+                                <Typography variant="body2" color="text.secondary" sx={{ mt: 1 }}>
+                                  {topic.experiment}
+                                </Typography>
+                              </CardContent>
+                            </Card>
+                          </Grid>
+                        ))}
+                      </Grid>
+                    ) : chapter.lessons.filter((lesson) => lesson.labLink).length > 0 ? (
                       <Grid container spacing={2}>
                         {chapter.lessons.filter((lesson) => lesson.labLink).map((lesson) => (
                           <Grid size={{ xs: 12, sm: 6 }} key={lesson.title}>
@@ -285,6 +480,16 @@ export default function ChapterWorkspace() {
                 {tab === 5 && (
                   <>
                     <Typography variant="h5" sx={{ fontWeight: 800 }} gutterBottom>Knowledge check</Typography>
+                    {knowledgeChapter?.learning_topics?.length ? (
+                      knowledgeChapter.learning_topics.map((topic) => (
+                        <Card variant="outlined" sx={{ mb: 2 }} key={topic.id}>
+                          <CardContent>
+                            <Typography variant="h6">{topic.title}</Typography>
+                            <Typography color="text.secondary" sx={{ mt: 1 }}>{topic.assessment}</Typography>
+                          </CardContent>
+                        </Card>
+                      ))
+                    ) : null}
                     <Typography sx={{ mb: 2 }}>
                       {chapter.id === 1
                         ? "Explain how polynomial degree affects training fit and test generalization."
@@ -313,7 +518,13 @@ export default function ChapterWorkspace() {
           </Grid>
         </Grid>
       </Box>
-      <TutorChat open={tutorOpen} onClose={() => setTutorOpen(false)} concept={chapter.id === 2 ? "gaussian" : "likelihood"} />
+      <TutorChat
+        key={`${chapter.id}-${chapter.title}`}
+        open={tutorOpen}
+        onClose={() => setTutorOpen(false)}
+        concept={`Chapter ${chapter.id}: ${chapter.title}. ${knowledgeChapter?.description ?? chapter.summary}`}
+        studioContext={knowledgeChapter?.mathematical_focus ?? chapter.summary}
+      />
     </Box>
   );
 }

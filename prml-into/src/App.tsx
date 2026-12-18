@@ -44,6 +44,7 @@ function App() {
         <Route path='/' element={<Introduction/>} />
         <Route path='/learn' element={<ChapterWorkspace />} />
         <Route path='/chapters/:chapterId' element={<ChapterWorkspace />} />
+        <Route path='/chapters/:chapterId/topics/:topicId' element={<ChapterWorkspace />} />
         <Route path='/scatter-graph' element={<HousePriceChart houses={houses} />} />
         <Route path = "/polynomial-fit" element={<PolynomialFitPage/>} />
         <Route path = "/maximum-likelihood" element={<MaximumLikelihood />} />

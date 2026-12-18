@@ -57,9 +57,25 @@ def create_knowledge_graph_blueprint():
         query = """
         MATCH (chapter:Chapter)
         OPTIONAL MATCH (chapter)-[:PREREQUISITE]->(prerequisite:Chapter)
+        OPTIONAL MATCH (chapter)-[:HAS_TOPIC]->(topic:Topic)
         RETURN chapter.id AS id,
                chapter.title AS title,
                chapter.number AS number,
+               chapter.description AS description,
+               chapter.summary AS summary,
+               chapter.themes AS themes,
+               chapter.topics AS topics,
+               chapter.mathematical_focus AS mathematical_focus,
+               chapter.applications AS applications,
+               chapter.objectives AS objectives,
+               collect(DISTINCT {
+                   id: topic.id,
+                   title: topic.title,
+                   theory: topic.theory,
+                   python_lab: topic.python_lab,
+                   experiment: topic.experiment,
+                   assessment: topic.assessment
+               }) AS learning_topics,
                collect(DISTINCT prerequisite.id) AS prerequisites
         ORDER BY chapter.number
         """
@@ -104,6 +120,33 @@ def create_knowledge_graph_blueprint():
                         "route": item["route"],
                     })
             return jsonify({"goals": list(grouped.values()), "count": len(grouped)})
+        except Exception as error:
+            return jsonify({"error": str(error)}), 503
+        finally:
+            graph_driver.close()
+
+    @blueprint.get("/topics")
+    def topics():
+        graph_driver, error = driver()
+        if error:
+            return jsonify({"error": error}), 503
+        query = """
+        MATCH (chapter:Chapter)-[:HAS_TOPIC]->(topic:Topic)
+        RETURN topic.id AS id,
+               topic.title AS title,
+               topic.theory AS theory,
+               topic.python_lab AS python_lab,
+               topic.experiment AS experiment,
+               topic.assessment AS assessment,
+               chapter.id AS chapter_id,
+               chapter.number AS chapter_number,
+               chapter.title AS chapter_title
+        ORDER BY chapter.number, topic.title
+        """
+        try:
+            with graph_driver.session() as session:
+                result = [dict(record) for record in session.run(query)]
+            return jsonify({"topics": result, "count": len(result)})
         except Exception as error:
             return jsonify({"error": str(error)}), 503
         finally:
