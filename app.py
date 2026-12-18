@@ -44,6 +44,7 @@ from neural_network_artifact import (
 )
 from linear_models.api import create_linear_models_blueprint
 from graphical_models.api import create_graphical_models_blueprint
+from kernel_methods.api import create_kernel_methods_blueprint
 from workflow.api import create_workflow_blueprint
 from workflow.knowledge_graph import create_knowledge_graph_blueprint
 from dotenv import load_dotenv
@@ -62,6 +63,9 @@ app.register_blueprint(
     create_linear_models_blueprint(lambda: data, MODELS_DIR)
 )
 app.register_blueprint(create_graphical_models_blueprint(MODELS_DIR))
+app.register_blueprint(create_kernel_methods_blueprint(
+    Path(__file__).resolve().parent / "retail_sales_dataset.csv"
+))
 app.register_blueprint(create_workflow_blueprint())
 app.register_blueprint(create_knowledge_graph_blueprint())
 

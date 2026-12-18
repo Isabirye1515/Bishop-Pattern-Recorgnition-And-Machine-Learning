@@ -428,6 +428,17 @@ const HeaderPage = () => {
                 secondary="Regression and classification"
               />
             </ListItemButton>
+            <ListItemButton
+              component={RouterLink}
+              to="/kernel-methods"
+              onClick={() => setDrawerOpen(false)}
+              sx={{ borderRadius: 2.5, mb: 0.75, py: 1.25 }}
+            >
+              <ListItemText
+                primary="Kernel Methods Studio"
+                secondary="SVM, kernel ridge, Gaussian processes"
+              />
+            </ListItemButton>
             {Chapters.map((chapter) => (
               <ChapterItem
                 key={chapter.number}

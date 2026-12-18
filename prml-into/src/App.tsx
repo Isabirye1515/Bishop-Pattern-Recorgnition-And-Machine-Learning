@@ -21,6 +21,7 @@ import LinearModelTestPage from './components/graphs/LinearModelTestPage';
 import ChapterWorkspace from './components/ChapterWorkspace';
 import GraphicalModelsStudio from './components/graphs/GraphicalModelsStudio';
 import GraphicalModelTestPage from './components/graphs/GraphicalModelTestPage';
+import KernelMethodsStudio from './components/graphs/KernelMethodsStudio';
 
 function LearnPdfRedirect() {
    useEffect(() => {
@@ -67,6 +68,7 @@ function App() {
         <Route path="/linear-models/test" element={<LinearModelTestPage />} />
         <Route path="/graphical-models" element={<GraphicalModelsStudio />} />
         <Route path="/graphical-models/test" element={<GraphicalModelTestPage />} />
+        <Route path="/kernel-methods" element={<KernelMethodsStudio />} />
         
       </Routes>
       </>
