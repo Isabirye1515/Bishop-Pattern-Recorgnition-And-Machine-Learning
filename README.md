@@ -1,3 +1,8 @@
+<img width="1790" height="953" alt="Screenshot From 2026-12-18 20-38-17" src="https://github.com/user-attachments/assets/0c0692f9-4060-4656-8f9c-6041b9a14469" />
+
+
+
+
 # Bishop Pattern Recognition and Machine Learning
 
 This repository contains a Flask and React implementation of PRML concepts,
