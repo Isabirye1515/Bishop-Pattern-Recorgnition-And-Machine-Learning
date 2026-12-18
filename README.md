@@ -170,6 +170,50 @@ Graphical-model endpoints:
 - `GET /api/graphical-models/models/<model_id>`
 - `POST /api/graphical-models/models/<model_id>/infer`
 
+## Neo4j learning-guide knowledge graph
+
+Docker Compose starts a Neo4j Community database and seeds it with the app's
+learning map: all 14 PRML chapters, lessons and learning objectives,
+prerequisite concepts and chapter links, app routes, and the four guided
+workflows currently defined in the frontend. The seed uses stable IDs and
+`MERGE`, so rerunning it is safe.
+
+Start the stack from the repository root:
+
+```bash
+docker compose up -d --build
+```
+
+Open Neo4j Browser at <http://localhost:7474>. The local development login is
+`neo4j` / `prml-guide-local`. Set `NEO4J_PASSWORD` in the root `.env` file
+before starting the stack to use a different password; do not use the local
+default in a public deployment. The database is persisted in the
+`neo4j_data` Docker volume.
+
+To rerun the idempotent seed after changing `neo4j/seed.cypher`, run:
+
+```bash
+docker compose run --rm neo4j-seed
+```
+
+Example queries:
+
+```cypher
+MATCH (g:Goal)-[s:HAS_STEP]->(step:GuideStep)-[:OPENS]->(page:AppPage)
+RETURN g.title, s.order, step.title, page.route
+ORDER BY g.title, s.order;
+```
+
+```cypher
+MATCH (chapter:Chapter)-[:PREREQUISITE]->(prerequisite:Chapter)
+RETURN chapter.number, chapter.title, prerequisite.number, prerequisite.title
+ORDER BY chapter.number, prerequisite.number;
+```
+
+The backend receives `NEO4J_URI`, `NEO4J_USER`, and `NEO4J_PASSWORD` settings
+for future graph-backed guidance. This seed is a curated knowledge graph; it
+does not contain learner outcomes or a trained Bayesian recommender yet.
+
 The React route `/neural-network` provides feature selection, training
 configuration, loss, actual-versus-predicted plots, and test metrics.
 For the built-in Melbourne CSV, it supports selecting any numeric input

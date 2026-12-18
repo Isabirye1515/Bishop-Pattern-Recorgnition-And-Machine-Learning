@@ -8,3 +8,4 @@ sciPy
 symPy
 google-genai
 python-dotenv
+neo4j

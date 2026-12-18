@@ -12,7 +12,13 @@ import {
   Typography,
   Menu,
   MenuItem,
-  Collapse
+  Collapse,
+  Tooltip,
+  Popover,
+  TextField,
+  Chip,
+  Stack,
+  CircularProgress,
 } from "@mui/material";
 
 import MenuIcon from "@mui/icons-material/Menu";
@@ -23,14 +29,51 @@ import {
   PersonalVideo,
   AutoStories,
   Psychology as PsychologyIcon,
+  Hub as IntelligenceIcon,
 } from "@mui/icons-material";
 
-import { Link as RouterLink } from "react-router-dom";
+import { Link as RouterLink, useLocation, useNavigate } from "react-router-dom";
 
 import { Chapters, type Chapter } from "../utils";
 import TutorChat from "./TutorChat";
 
 const drawerWidth = 320;
+
+const intelligenceRoutes: Record<string, string> = {
+  distribution_explorer: "/guassian",
+  gaussian_mle: "/learn",
+  multivariate_gaussian: "/learn",
+  polynomial_regression: "/polynomial-fit",
+  linear_models: "/linear-models",
+  graphical_models: "/graphical-models",
+  neural_network: "/neural-network",
+  mixture_density_network: "/neural-network/multidimensional",
+  hessian: "/neural-network/multidimensional",
+};
+
+const pageContextLabels: Array<[RegExp, string]> = [
+  [/^\/neural-network/, "Neural Network workflow"],
+  [/^\/linear-models/, "Linear Models workflow"],
+  [/^\/graphical-models/, "Graphical Models workflow"],
+  [/^\/guassian/, "Distribution Explorer"],
+  [/^\/polynomial-fit/, "Polynomial Regression"],
+  [/^\/learn|^\/chapters/, "Learning workspace"],
+  [/^\/$/, "Platform overview"],
+];
+
+type IntelligenceRoute = {
+  id: string;
+  name: string;
+  purpose: string;
+  domain: string;
+};
+
+type IntelligenceResponse = {
+  intent?: {
+    intent: string;
+  };
+  routes?: IntelligenceRoute[];
+};
 
 interface ChapterItemProps {
   chapter: Chapter;
@@ -95,9 +138,18 @@ const ChapterItem = ({
 
 const HeaderPage = () => {
   const [auth] = React.useState(true);
+  const location = useLocation();
+  const navigate = useNavigate();
 
   const [anchorEl, setAnchorEl] =
     React.useState<null | HTMLElement>(null);
+  const [intelligenceAnchorEl, setIntelligenceAnchorEl] =
+    React.useState<null | HTMLElement>(null);
+  const [intelligenceQuery, setIntelligenceQuery] = React.useState("");
+  const [intelligenceResponse, setIntelligenceResponse] =
+    React.useState<IntelligenceResponse | null>(null);
+  const [intelligenceLoading, setIntelligenceLoading] = React.useState(false);
+  const [intelligenceError, setIntelligenceError] = React.useState("");
 
   const [drawerOpen, setDrawerOpen] =
     React.useState(false);
@@ -117,6 +169,37 @@ const HeaderPage = () => {
 
   const toggleDrawer = (open: boolean) => () => {
     setDrawerOpen(open);
+  };
+
+  const pageContext =
+    pageContextLabels.find(([pattern]) => pattern.test(location.pathname))?.[1]
+    || "Repository workflow";
+
+  const searchIntelligence = async () => {
+    if (!intelligenceQuery.trim()) return;
+    setIntelligenceLoading(true);
+    setIntelligenceError("");
+    try {
+      const response = await fetch("/api/intelligence/route", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          intent: intelligenceQuery,
+          message: intelligenceQuery,
+          context: {
+            path: location.pathname,
+            page: pageContext,
+          },
+        }),
+      });
+      const payload = await response.json();
+      if (!response.ok) throw new Error(payload.error || "Workflow search failed.");
+      setIntelligenceResponse(payload);
+    } catch (error) {
+      setIntelligenceError(error instanceof Error ? error.message : "Workflow search failed.");
+    } finally {
+      setIntelligenceLoading(false);
+    }
   };
 
   return (
@@ -172,7 +255,78 @@ const HeaderPage = () => {
           >
             <PsychologyIcon />
           </IconButton>
-
+          <Tooltip title="Repository intelligence">
+            <IconButton
+              size="large"
+              aria-label="Open repository intelligence"
+              color="inherit"
+              onClick={(event) => setIntelligenceAnchorEl(event.currentTarget)}
+              sx={{ mr: 0.5 }}
+            >
+              <IntelligenceIcon />
+            </IconButton>
+          </Tooltip>
+          <Popover
+            open={Boolean(intelligenceAnchorEl)}
+            anchorEl={intelligenceAnchorEl}
+            onClose={() => setIntelligenceAnchorEl(null)}
+            anchorOrigin={{ vertical: "bottom", horizontal: "right" }}
+            transformOrigin={{ vertical: "top", horizontal: "right" }}
+          >
+            <Box sx={{ width: 430, maxWidth: "calc(100vw - 24px)", p: 2 }}>
+              <Typography variant="h6" gutterBottom>Workflow intelligence</Typography>
+              <Stack direction="row" spacing={1} sx={{ mb: 1.5 }}>
+                <Chip size="small" label={`Current: ${pageContext}`} />
+              </Stack>
+              <TextField
+                fullWidth
+                size="small"
+                label="What would you like to do?"
+                value={intelligenceQuery}
+                onChange={(event) => setIntelligenceQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter") searchIntelligence();
+                }}
+              />
+              {intelligenceLoading && (
+                <Box sx={{ display: "flex", justifyContent: "center", py: 2 }}>
+                  <CircularProgress size={24} />
+                </Box>
+              )}
+              {intelligenceError && (
+                <Typography color="error" variant="body2" sx={{ mt: 1 }}>
+                  {intelligenceError}
+                </Typography>
+              )}
+              {intelligenceResponse && (
+                <Box sx={{ mt: 2 }}>
+                  {intelligenceResponse.intent && (
+                    <Typography variant="caption" color="text.secondary">
+                      Intent: {intelligenceResponse.intent.intent}
+                    </Typography>
+                  )}
+                  <List disablePadding>
+                    {(intelligenceResponse.routes || []).slice(0, 6).map((route) => (
+                      <ListItemButton
+                        key={route.id}
+                        sx={{ alignItems: "flex-start", borderRadius: 1 }}
+                        onClick={() => {
+                          const target = intelligenceRoutes[route.id];
+                          if (target) navigate(target);
+                          setIntelligenceAnchorEl(null);
+                        }}
+                      >
+                        <ListItemText
+                          primary={route.name}
+                          secondary={`${route.domain}: ${route.purpose}`}
+                        />
+                      </ListItemButton>
+                    ))}
+                  </List>
+                </Box>
+              )}
+            </Box>
+          </Popover>
           {/* Account menu */}
                <IconButton
                         

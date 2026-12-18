@@ -133,6 +133,39 @@ function parseModel(text: string): GraphSpec | null {
   return null;
 }
 
+function uniformFactorValues(cardinalities: number[]): number[] | number[][] | unknown {
+  if (cardinalities.length === 0) return [];
+  if (cardinalities.length === 1) {
+    return Array(cardinalities[0]).fill(1 / cardinalities[0]);
+  }
+  const childSize = cardinalities[cardinalities.length - 1];
+  const parentSizes = cardinalities.slice(0, -1);
+  const parentCount = parentSizes.reduce((count, size) => count * size, 1);
+  const childRow = Array(childSize).fill(1 / childSize);
+  if (parentSizes.length === 1) {
+    return Array(parentCount).fill(null).map(() => childRow);
+  }
+  const build = (sizes: number[], depth = 0): unknown => {
+    if (depth === sizes.length - 1) {
+      return Array(sizes[depth]).fill(null).map(() => childRow);
+    }
+    return Array(sizes[depth]).fill(null).map(() => build(sizes, depth + 1));
+  };
+  return build(parentSizes);
+}
+
+function uniformShape(cardinalities: number[]): number[] | unknown {
+  if (cardinalities.length === 1) {
+    return Array(cardinalities[0]).fill(1);
+  }
+  const build = (sizes: number[], depth = 0): unknown => (
+    Array(sizes[depth]).fill(null).map(() =>
+      depth === sizes.length - 1 ? 1 : build(sizes, depth + 1),
+    )
+  );
+  return build(cardinalities) as number[] | unknown;
+}
+
 function enumerateRecords(variables: Variable[], limit = 32): Record<string, string>[] {
   let rows: Record<string, string>[] = [{}];
   for (const variable of variables) {
@@ -142,6 +175,234 @@ function enumerateRecords(variables: Variable[], limit = 32): Record<string, str
     rows = rows.slice(0, limit);
   }
   return rows;
+}
+
+interface GraphPosition {
+  x: number;
+  y: number;
+}
+
+function GraphicalModelView({
+  model,
+  query,
+  evidence,
+}: {
+  model: GraphSpec;
+  query: string;
+  evidence: Record<string, string>;
+}) {
+  const width = 500;
+  const height = 340;
+  const nodeWidth = 112;
+  const nodeHeight = 48;
+  const positions = new Map<string, GraphPosition>();
+
+  if (model.type === "bayesian_network") {
+    const depth = new Map<string, number>();
+    const visit = (name: string): number => {
+      if (depth.has(name)) return depth.get(name) ?? 0;
+      const parents = model.edges
+        .filter(([, child]) => child === name)
+        .map(([parent]) => parent);
+      const nextDepth = parents.length
+        ? 1 + Math.max(...parents.map((parent) => visit(parent)))
+        : 0;
+      depth.set(name, nextDepth);
+      return nextDepth;
+    };
+    model.variables.forEach(({ name }) => visit(name));
+    const levels = new Map<number, string[]>();
+    model.variables.forEach(({ name }) => {
+      const level = depth.get(name) ?? 0;
+      levels.set(level, [...(levels.get(level) ?? []), name]);
+    });
+    const levelCount = Math.max(1, levels.size);
+    levels.forEach((names, level) => {
+      names.forEach((name, index) => {
+        positions.set(name, {
+          x: 54 + level * ((width - 108) / Math.max(1, levelCount - 1)),
+          y: 55 + index * ((height - 110) / Math.max(1, names.length - 1)),
+        });
+      });
+    });
+  } else if (model.type === "factor_graph") {
+    model.variables.forEach(({ name }, index) => {
+      const x = model.variables.length === 1
+        ? width / 2
+        : 55 + index * ((width - 110) / (model.variables.length - 1));
+      positions.set(name, { x, y: 62 });
+    });
+  } else {
+    model.variables.forEach(({ name }, index) => {
+      const angle = -Math.PI / 2 + (index * 2 * Math.PI) / Math.max(1, model.variables.length);
+      const radiusX = width * 0.38;
+      const radiusY = height * 0.34;
+      positions.set(name, {
+        x: width / 2 + radiusX * Math.cos(angle),
+        y: height / 2 + radiusY * Math.sin(angle),
+      });
+    });
+  }
+
+  const mrfEdges = model.type === "markov_random_field"
+    ? (() => {
+        const edges = model.edges.map(([a, b]) => [a, b].sort().join("\u0000"));
+        model.factors.forEach((factor) => {
+          for (let left = 0; left < factor.variables.length; left += 1) {
+            for (let right = left + 1; right < factor.variables.length; right += 1) {
+              edges.push([factor.variables[left], factor.variables[right]].sort().join("\u0000"));
+            }
+          }
+        });
+        return [...new Set(edges)].map((edge) => edge.split("\u0000"));
+      })()
+    : [];
+
+  const factorPositions = model.type === "factor_graph"
+    ? model.factors.map((factor, index) => ({
+        factor,
+        x: model.factors.length === 1
+          ? width / 2
+          : 55 + index * ((width - 110) / (model.factors.length - 1)),
+        y: 272,
+      }))
+    : [];
+
+  return (
+    <Box
+      sx={{
+        mt: 1.5,
+        overflowX: "auto",
+        border: "1px solid",
+        borderColor: "divider",
+        borderRadius: 2,
+        bgcolor: "background.default",
+      }}
+    >
+      <svg
+        width={width}
+        height={height}
+        viewBox={`0 0 ${width} ${height}`}
+        role="img"
+        aria-label={`${MODEL_TYPE_LABELS[model.type]} graphical representation`}
+        style={{ display: "block", minWidth: width, margin: "0 auto" }}
+      >
+        <defs>
+          <marker
+            id="arrowhead-directed"
+            markerWidth="9"
+            markerHeight="7"
+            refX="8"
+            refY="3.5"
+            orient="auto"
+          >
+            <polygon points="0 0, 9 3.5, 0 7" fill="#1976d2" />
+          </marker>
+        </defs>
+
+        {model.type === "bayesian_network" && model.edges.map(([parent, child], index) => {
+          const from = positions.get(parent);
+          const to = positions.get(child);
+          if (!from || !to) return null;
+          return (
+            <line
+              key={`${parent}-${child}-${index}`}
+              x1={from.x + nodeWidth / 2}
+              y1={from.y}
+              x2={to.x - nodeWidth / 2}
+              y2={to.y}
+              stroke="#1976d2"
+              strokeWidth="2.5"
+              markerEnd="url(#arrowhead-directed)"
+            />
+          );
+        })}
+
+        {model.type === "markov_random_field" && mrfEdges.map(([left, right], index) => {
+          const from = positions.get(left);
+          const to = positions.get(right);
+          if (!from || !to) return null;
+          return (
+            <line
+              key={`${left}-${right}-${index}`}
+              x1={from.x}
+              y1={from.y}
+              x2={to.x}
+              y2={to.y}
+              stroke="#ed6c02"
+              strokeWidth="3"
+            />
+          );
+        })}
+
+        {factorPositions.map(({ factor, x, y }, index) => {
+          const matchingVariables = factor.variables
+            .map((name) => positions.get(name))
+            .filter((position): position is GraphPosition => Boolean(position));
+          return (
+            <g key={`${factor.variables.join("-")}-${index}`}>
+              {matchingVariables.map((variablePosition, variableIndex) => (
+                <line
+                  key={`${factor.variables[variableIndex]}-${index}`}
+                  x1={variablePosition.x}
+                  y1={variablePosition.y + nodeHeight / 2}
+                  x2={x}
+                  y2={y - 17}
+                  stroke="#7b1fa2"
+                  strokeWidth="2"
+                />
+              ))}
+              <rect x={x - 24} y={y - 17} width="48" height="34" rx="6" fill="#7b1fa2" />
+              <text x={x} y={y + 5} textAnchor="middle" fill="#fff" fontSize="12" fontWeight="700">
+                φ{index + 1}
+              </text>
+            </g>
+          );
+        })}
+
+        {model.variables.map((variable) => {
+          const position = positions.get(variable.name);
+          if (!position) return null;
+          const highlighted = evidence[variable.name] !== undefined || variable.name === query;
+          const evidenceSelected = evidence[variable.name] !== undefined;
+          return (
+            <g key={variable.name}>
+              <rect
+                x={position.x - nodeWidth / 2}
+                y={position.y - nodeHeight / 2}
+                width={nodeWidth}
+                height={nodeHeight}
+                rx="10"
+                fill={evidenceSelected ? "#fff3e0" : variable.name === query ? "#e3f2fd" : "#fff"}
+                stroke={evidenceSelected ? "#ed6c02" : variable.name === query ? "#1976d2" : "#455a64"}
+                strokeWidth={highlighted ? 3 : 1.5}
+              />
+              <text
+                x={position.x}
+                y={position.y - 5}
+                textAnchor="middle"
+                fill="#263238"
+                fontSize="13"
+                fontWeight="700"
+              >
+                {variable.name.length > 16 ? `${variable.name.slice(0, 15)}…` : variable.name}
+              </text>
+              <text
+                x={position.x}
+                y={position.y + 12}
+                textAnchor="middle"
+                fill="#607d8b"
+                fontSize="9"
+              >
+                {variable.states.length} states
+                {evidenceSelected ? ` · ${evidence[variable.name]}` : ""}
+              </text>
+            </g>
+          );
+        })}
+      </svg>
+    </Box>
+  );
 }
 
 export default function GraphicalModelsStudio() {
@@ -164,6 +425,10 @@ export default function GraphicalModelsStudio() {
   const [busy, setBusy] = useState(false);
   const [savedModelId, setSavedModelId] = useState("");
   const [tutorOpen, setTutorOpen] = useState(false);
+  const [newVertexName, setNewVertexName] = useState("");
+  const [newVertexStates, setNewVertexStates] = useState("0,1");
+  const [edgeSource, setEdgeSource] = useState("");
+  const [edgeTarget, setEdgeTarget] = useState("");
   const model = useMemo(() => parseModel(modelText), [modelText]);
   const modelType = model?.type ?? "bayesian_network";
 
@@ -387,6 +652,205 @@ export default function GraphicalModelsStudio() {
     setValidationMessage("The retail Bayesian network and its CPDs are now loaded in the graph editor.");
   }, []);
 
+  const applyGraphEdit = (next: GraphSpec, message: string) => {
+    setModelText(JSON.stringify(next, null, 2));
+    setSelectedExample("");
+    setValidationMessage(message);
+    setResult(null);
+    setMaxSumResult(null);
+    setPartition(null);
+  };
+
+  const addVertex = () => {
+    if (!model) return;
+    const name = newVertexName.trim();
+    const states = newVertexStates
+      .split(",")
+      .map((state) => state.trim())
+      .filter(Boolean);
+    if (!name || states.length < 2) {
+      setError("Enter a vertex name and at least two comma-separated states.");
+      return;
+    }
+    if (model.variables.some((variable) => variable.name === name)) {
+      setError("A vertex with this name already exists.");
+      return;
+    }
+    const next: GraphSpec = {
+      ...model,
+      variables: [...model.variables, { name, states }],
+    };
+    if (model.type === "bayesian_network") {
+      next.factors = [
+        ...model.factors,
+        { variables: [name], values: Array(states.length).fill(1 / states.length) },
+      ];
+    }
+    setError("");
+    setNewVertexName("");
+    applyGraphEdit(next, `Added vertex ${name}.`);
+  };
+
+  const removeVertex = (name: string) => {
+    if (!model) return;
+    const remainingVariables = model.variables.filter((variable) => variable.name !== name);
+    const next: GraphSpec = {
+      ...model,
+      variables: remainingVariables,
+      edges: model.edges.filter(([source, target]) => source !== name && target !== name),
+      factors: [],
+    };
+    if (model.type === "bayesian_network") {
+      next.factors = remainingVariables.map((variable) =>
+        rebuildBayesianCpd(next, variable.name),
+      );
+    } else {
+      next.factors = model.factors
+        .filter((factor) => !factor.variables.includes(name))
+        .map((factor) => ({
+          ...factor,
+          variables: factor.variables.filter((variable) => variable !== name),
+        }))
+        .filter((factor) => factor.variables.length > 0);
+    }
+    setEvidence((current) => {
+      const nextEvidence = { ...current };
+      delete nextEvidence[name];
+      return nextEvidence;
+    });
+    applyGraphEdit(next, `Removed vertex ${name} and its incident edges.`);
+  };
+
+  const rebuildBayesianCpd = (
+    current: GraphSpec,
+    child: string,
+  ): Factor => {
+    const parentNames = current.edges
+      .filter(([, target]) => target === child)
+      .map(([source]) => source);
+    const childVariable = current.variables.find((variable) => variable.name === child);
+    const parentVariables = parentNames
+      .map((name) => current.variables.find((variable) => variable.name === name))
+      .filter((variable): variable is Variable => Boolean(variable));
+    const cardinalities = [
+      ...parentVariables.map((variable) => variable.states.length),
+      childVariable?.states.length ?? 2,
+    ];
+    return {
+      variables: [...parentNames, child],
+      values: uniformFactorValues(cardinalities),
+    };
+  };
+
+  const addEdge = () => {
+    if (!model || !edgeSource || !edgeTarget || edgeSource === edgeTarget) return;
+    const pair = [edgeSource, edgeTarget].sort();
+    if (model.type === "bayesian_network") {
+      if (model.edges.some(([source, target]) =>
+        source === edgeSource && target === edgeTarget)) return;
+      const next: GraphSpec = {
+        ...model,
+        edges: [...model.edges, [edgeSource, edgeTarget]],
+      };
+      const existingCpd = next.factors.find((factor) =>
+        factor.variables[factor.variables.length - 1] === edgeTarget);
+      if (existingCpd) {
+        next.factors = next.factors.map((factor) =>
+          factor.variables[factor.variables.length - 1] === edgeTarget
+            ? rebuildBayesianCpd(next, edgeTarget)
+            : factor,
+        );
+      } else {
+        next.factors = [...next.factors, rebuildBayesianCpd(next, edgeTarget)];
+      }
+      applyGraphEdit(next, `Added directed edge ${edgeSource} → ${edgeTarget}.`);
+    } else if (model.type === "markov_random_field") {
+      const exists = model.factors.some((factor) =>
+        factor.variables.length === 2
+        && pair.includes(factor.variables[0])
+        && pair.includes(factor.variables[1]));
+      if (exists) return;
+      const sourceVariable = model.variables.find((variable) => variable.name === edgeSource);
+      const targetVariable = model.variables.find((variable) => variable.name === edgeTarget);
+      if (!sourceVariable || !targetVariable) return;
+      const next: GraphSpec = {
+        ...model,
+        factors: [
+          ...model.factors,
+          {
+            variables: [edgeSource, edgeTarget],
+            values: uniformShape([
+              sourceVariable.states.length,
+              targetVariable.states.length,
+            ]),
+          },
+        ],
+      };
+      applyGraphEdit(next, `Added undirected edge ${edgeSource} — ${edgeTarget}.`);
+    } else {
+      const targetIndex = Number(edgeTarget);
+      if (!Number.isInteger(targetIndex) || targetIndex < 0 || targetIndex >= model.factors.length) return;
+      if (model.factors[targetIndex].variables.includes(edgeSource)) return;
+      const next: GraphSpec = {
+        ...model,
+        factors: model.factors.map((factor, index) => {
+          if (index !== targetIndex) return factor;
+          const variables = [...factor.variables, edgeSource];
+          const cardinalities = variables.map((name) =>
+            model.variables.find((variable) => variable.name === name)?.states.length ?? 2,
+          );
+          return { variables, values: uniformShape(cardinalities) };
+        }),
+      };
+      applyGraphEdit(next, `Connected vertex ${edgeSource} to factor φ${targetIndex + 1}.`);
+    }
+  };
+
+  const removeEdge = (source: string, target: string) => {
+    if (!model) return;
+    if (model.type === "bayesian_network") {
+      const next: GraphSpec = {
+        ...model,
+        edges: model.edges.filter(([parent, child]) => !(parent === source && child === target)),
+      };
+      next.factors = next.factors.map((factor) =>
+        factor.variables[factor.variables.length - 1] === target
+          ? rebuildBayesianCpd(next, target)
+          : factor,
+      );
+      applyGraphEdit(next, `Removed directed edge ${source} → ${target}.`);
+    } else if (model.type === "markov_random_field") {
+      const pair = [source, target].sort();
+      const next: GraphSpec = {
+        ...model,
+        factors: model.factors.filter((factor) =>
+          !(factor.variables.length === 2
+            && [factor.variables[0], factor.variables[1]].sort().join("|") === pair.join("|")),
+        ),
+      };
+      applyGraphEdit(next, `Removed undirected edge ${source} — ${target}.`);
+    } else {
+      const factorIndex = Number(target);
+      const next: GraphSpec = {
+        ...model,
+        factors: model.factors
+          .map((factor, index) => {
+            if (index !== factorIndex) return factor;
+            const variables = factor.variables.filter((name) => name !== source);
+            const cardinalities = variables.map((name) =>
+              model.variables.find((variable) => variable.name === name)?.states.length ?? 2,
+            );
+            return {
+              variables,
+              values: variables.length ? uniformShape(cardinalities) : [],
+            };
+          })
+          .filter((factor) => factor.variables.length > 0),
+      };
+      applyGraphEdit(next, `Removed factor connection ${source} — φ${factorIndex + 1}.`);
+    }
+  };
+
   const tutorContext = JSON.stringify({
     model_type: model?.type,
     model_name: model?.name,
@@ -497,16 +961,115 @@ export default function GraphicalModelsStudio() {
                 <Typography color="text.secondary" variant="body2" sx={{ mb: 1.5 }}>
                   {MODEL_TYPE_LABELS[model.type]} · {model.variables.length} variables · {model.factors.length} factors
                 </Typography>
-                <Stack direction="row" spacing={1} sx={{ flexWrap: "wrap", gap: 1 }}>
-                  {model.variables.map((variable) => (
-                    <Paper key={variable.name} variant="outlined" sx={{ px: 1.5, py: 1, minWidth: 100 }}>
-                      <Typography sx={{ fontWeight: 700 }}>{variable.name}</Typography>
-                      <Typography variant="caption" color="text.secondary">
-                        {variable.states.join(" · ")}
-                      </Typography>
-                    </Paper>
+                <GraphicalModelView model={model} query={query} evidence={evidence} />
+                <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1 }}>
+                  Blue nodes and arrows form a directed Bayesian network. Orange links form an undirected
+                  Markov random field. Purple squares are factors in a factor graph.
+                </Typography>
+                <Box sx={{ mt: 2 }}>
+                  <Typography variant="subtitle2" gutterBottom>Build graph structure</Typography>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                    <TextField
+                      size="small"
+                      label="Vertex name"
+                      value={newVertexName}
+                      onChange={(event) => setNewVertexName(event.target.value)}
+                      sx={{ minWidth: 160 }}
+                    />
+                    <TextField
+                      size="small"
+                      label="States (comma-separated)"
+                      value={newVertexStates}
+                      onChange={(event) => setNewVertexStates(event.target.value)}
+                      sx={{ flex: 1 }}
+                    />
+                    <Button variant="outlined" onClick={addVertex} disabled={!newVertexName.trim()}>
+                      Add vertex
+                    </Button>
+                  </Stack>
+                  <Stack direction="row" spacing={1} sx={{ mt: 1, flexWrap: "wrap", gap: 1 }}>
+                    {model.variables.map((variable) => (
+                      <Chip
+                        key={variable.name}
+                        label={variable.name}
+                        onDelete={() => removeVertex(variable.name)}
+                      />
+                    ))}
+                  </Stack>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1} sx={{ mt: 1.5 }}>
+                    <FormControl fullWidth size="small">
+                      <InputLabel id="edge-source-label">
+                        {model.type === "factor_graph" ? "Variable" : "From vertex"}
+                      </InputLabel>
+                      <Select
+                        labelId="edge-source-label"
+                        label={model.type === "factor_graph" ? "Variable" : "From vertex"}
+                        value={edgeSource}
+                        onChange={(event) => setEdgeSource(event.target.value)}
+                      >
+                        {model.variables.map((variable) => (
+                          <MenuItem key={variable.name} value={variable.name}>{variable.name}</MenuItem>
+                        ))}
+                      </Select>
+                    </FormControl>
+                    <FormControl fullWidth size="small">
+                      <InputLabel id="edge-target-label">
+                        {model.type === "factor_graph" ? "Factor" : "To vertex"}
+                      </InputLabel>
+                      <Select
+                        labelId="edge-target-label"
+                        label={model.type === "factor_graph" ? "Factor" : "To vertex"}
+                        value={edgeTarget}
+                        onChange={(event) => setEdgeTarget(event.target.value)}
+                      >
+                        {model.type === "factor_graph"
+                          ? model.factors.map((factor, index) => (
+                              <MenuItem key={`${factor.variables.join("-")}-${index}`} value={String(index)}>
+                                φ{index + 1}
+                              </MenuItem>
+                            ))
+                          : model.variables.map((variable) => (
+                              <MenuItem key={variable.name} value={variable.name}>{variable.name}</MenuItem>
+                            ))}
+                      </Select>
+                    </FormControl>
+                    <Button
+                      variant="contained"
+                      onClick={addEdge}
+                      disabled={!edgeSource || edgeTarget === ""}
+                    >
+                      Add edge
+                    </Button>
+                  </Stack>
+                  {model.type === "bayesian_network" && model.edges.map(([source, target], index) => (
+                    <Chip
+                      key={`${source}-${target}-${index}`}
+                      sx={{ mt: 1, mr: 0.75 }}
+                      label={`${source} → ${target}`}
+                      onDelete={() => removeEdge(source, target)}
+                    />
                   ))}
-                </Stack>
+                  {model.type === "markov_random_field" && model.factors
+                    .filter((factor) => factor.variables.length === 2)
+                    .map((factor, index) => (
+                      <Chip
+                        key={`${factor.variables.join("-")}-${index}`}
+                        sx={{ mt: 1, mr: 0.75 }}
+                        label={`${factor.variables[0]} — ${factor.variables[1]}`}
+                        onDelete={() => removeEdge(factor.variables[0], factor.variables[1])}
+                      />
+                    ))}
+                  {model.type === "factor_graph" && model.factors.map((factor, factorIndex) =>
+                    factor.variables.map((variable) => (
+                      <Chip
+                        key={`${factorIndex}-${variable}`}
+                        sx={{ mt: 1, mr: 0.75 }}
+                        label={`${variable} — φ${factorIndex + 1}`}
+                        onDelete={() => removeEdge(variable, String(factorIndex))}
+                      />
+                    )),
+                  )}
+                </Box>
                 {model.type === "bayesian_network" ? (
                   <Box sx={{ mt: 2 }}>
                     <Typography variant="subtitle2">Directed dependencies</Typography>
