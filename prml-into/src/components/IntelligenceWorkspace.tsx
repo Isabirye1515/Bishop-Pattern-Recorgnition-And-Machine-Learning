@@ -38,12 +38,27 @@ type Chapter = {
   title: string;
   number: number;
   prerequisites: string[];
+  concepts?: string[];
+  algorithms?: string[];
+  tools?: string[];
 };
 
 type Goal = {
   id: string;
   title: string;
   steps: Array<{ order: number; title: string; route: string }>;
+};
+
+type LearningTopic = {
+  id: string;
+  title: string;
+  theory?: string;
+  python_lab?: string;
+  experiment?: string;
+  assessment?: string;
+  chapter_id: string;
+  chapter_number: number;
+  chapter_title: string;
 };
 
 const capabilityRoutes: Record<string, string> = {
@@ -78,6 +93,7 @@ export default function IntelligenceWorkspace({
   const [capabilities, setCapabilities] = React.useState<Capability[]>([]);
   const [chapters, setChapters] = React.useState<Chapter[]>([]);
   const [goals, setGoals] = React.useState<Goal[]>([]);
+  const [topics, setTopics] = React.useState<LearningTopic[]>([]);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState("");
   const [parameters, setParameters] = React.useState("{}");
@@ -90,11 +106,13 @@ export default function IntelligenceWorkspace({
       fetch("/api/capabilities").then((response) => response.json()),
       fetch("/api/knowledge/chapters").then((response) => response.json()),
       fetch("/api/knowledge/goals").then((response) => response.json()),
+      fetch("/api/knowledge/topics").then((response) => response.json()),
     ])
-      .then(([capabilityData, chapterData, goalData]) => {
+      .then(([capabilityData, chapterData, goalData, topicData]) => {
         setCapabilities(capabilityData.capabilities || []);
         setChapters(chapterData.chapters || []);
         setGoals(goalData.goals || []);
+        setTopics(topicData.topics || []);
       })
       .catch(() => setError("Could not load repository intelligence data."));
   }, [open]);
@@ -220,6 +238,24 @@ export default function IntelligenceWorkspace({
                 <Divider />
               </React.Fragment>
             ))}
+            <Typography variant="h6" sx={{ mt: 2, mb: 1 }}>Chapter knowledge capabilities</Typography>
+            {topics.map((topic) => (
+              <React.Fragment key={topic.id}>
+                <ListItemButton
+                  onClick={() => {
+                    navigate(`/chapters/${topic.chapter_number}/topics/${topic.id}`);
+                    onClose();
+                  }}
+                >
+                  <ListItemText
+                    primary={topic.title}
+                    secondary={`Chapter ${topic.chapter_number}: ${topic.chapter_title} — theory, lab, experiment, assessment`}
+                  />
+                  <Chip size="small" label="Knowledge" />
+                </ListItemButton>
+                <Divider />
+              </React.Fragment>
+            ))}
           </List>
         )}
 
@@ -227,10 +263,44 @@ export default function IntelligenceWorkspace({
           <Box sx={{ mt: 2 }}>
             <Typography variant="h6">Chapters</Typography>
             {chapters.map((chapter) => (
-              <Typography key={chapter.id} variant="body2" sx={{ mt: 0.75 }}>
-                {chapter.number}. {chapter.title}
-                {chapter.prerequisites?.length ? ` — prerequisites: ${chapter.prerequisites.join(", ")}` : ""}
-              </Typography>
+              <Box key={chapter.id} sx={{ mt: 1.5 }}>
+                <Typography variant="subtitle1">{chapter.number}. {chapter.title}</Typography>
+                {chapter.prerequisites?.length ? (
+                  <Typography variant="caption" color="text.secondary">
+                    Prerequisites: {chapter.prerequisites.join(", ")}
+                  </Typography>
+                ) : null}
+                {chapter.concepts?.length ? (
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    Concepts: {chapter.concepts.filter(Boolean).slice(0, 8).join(", ")}
+                  </Typography>
+                ) : null}
+                {chapter.algorithms?.length ? (
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    Algorithms: {chapter.algorithms.filter(Boolean).slice(0, 6).join(", ")}
+                  </Typography>
+                ) : null}
+                {chapter.tools?.length ? (
+                  <Typography variant="caption" color="text.secondary" component="div">
+                    Math tools: {chapter.tools.filter(Boolean).slice(0, 6).join(", ")}
+                  </Typography>
+                ) : null}
+                {topics.filter((topic) => topic.chapter_id === chapter.id).map((topic) => (
+                  <ListItemButton
+                    key={topic.id}
+                    sx={{ pl: 2 }}
+                    onClick={() => {
+                      navigate(`/chapters/${topic.chapter_number}/topics/${topic.id}`);
+                      onClose();
+                    }}
+                  >
+                    <ListItemText
+                      primary={topic.title}
+                      secondary="Theory · Python lab · Experiment · Assessment"
+                    />
+                  </ListItemButton>
+                ))}
+              </Box>
             ))}
             <Typography variant="h6" sx={{ mt: 3 }}>Guided goals</Typography>
             {goals.map((goal) => (

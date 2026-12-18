@@ -39,6 +39,11 @@ type KnowledgeChapter = {
     python_lab?: string;
     experiment?: string;
     assessment?: string;
+    overview?: string;
+    key_ideas?: string[];
+    misconceptions?: string[];
+    examples?: string[];
+    connections?: string[];
   }>;
 };
 
@@ -332,6 +337,38 @@ export default function ChapterWorkspace() {
                             <CardContent>
                               <Chip label="Selected topic" color="primary" size="small" sx={{ mb: 1 }} />
                               <Typography variant="h5">{selectedTopic.title}</Typography>
+                              {selectedTopic.overview && (
+                                <Typography sx={{ mt: 2 }}>{selectedTopic.overview}</Typography>
+                              )}
+                              {selectedTopic.key_ideas?.length ? (
+                                <Box sx={{ mt: 2 }}>
+                                  <Typography variant="subtitle2">Key ideas</Typography>
+                                  {selectedTopic.key_ideas.map((idea) => (
+                                    <Typography component="li" variant="body2" key={idea} sx={{ ml: 2 }}>{idea}</Typography>
+                                  ))}
+                                </Box>
+                              ) : null}
+                              {selectedTopic.examples?.length ? (
+                                <Box sx={{ mt: 2 }}>
+                                  <Typography variant="subtitle2">Examples</Typography>
+                                  <Box sx={{ display: "flex", flexWrap: "wrap", gap: 0.5, mt: 0.5 }}>
+                                    {selectedTopic.examples.map((example) => <Chip key={example} label={example} size="small" />)}
+                                  </Box>
+                                </Box>
+                              ) : null}
+                              {selectedTopic.misconceptions?.length ? (
+                                <Box sx={{ mt: 2 }}>
+                                  <Typography variant="subtitle2">Common misconceptions</Typography>
+                                  {selectedTopic.misconceptions.map((item) => (
+                                    <Typography component="li" variant="body2" key={item} sx={{ ml: 2 }}>{item}</Typography>
+                                  ))}
+                                </Box>
+                              ) : null}
+                              {selectedTopic.connections?.length ? (
+                                <Typography variant="body2" color="text.secondary" sx={{ mt: 2 }}>
+                                  Related concepts: {selectedTopic.connections.join(", ")}
+                                </Typography>
+                              ) : null}
                               <Typography sx={{ mt: 1 }}>{selectedTopic.theory}</Typography>
                               <Divider sx={{ my: 2 }} />
                               <Typography variant="subtitle2">Python lab</Typography>

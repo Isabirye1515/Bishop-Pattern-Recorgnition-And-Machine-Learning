@@ -58,6 +58,9 @@ def create_knowledge_graph_blueprint():
         MATCH (chapter:Chapter)
         OPTIONAL MATCH (chapter)-[:PREREQUISITE]->(prerequisite:Chapter)
         OPTIONAL MATCH (chapter)-[:HAS_TOPIC]->(topic:Topic)
+        OPTIONAL MATCH (chapter)-[:COVERS]->(concept:Concept)
+        OPTIONAL MATCH (chapter)-[:USES_ALGORITHM]->(algorithm:Algorithm)
+        OPTIONAL MATCH (chapter)-[:USES_TOOL]->(tool:MathTool)
         RETURN chapter.id AS id,
                chapter.title AS title,
                chapter.number AS number,
@@ -74,8 +77,16 @@ def create_knowledge_graph_blueprint():
                    theory: topic.theory,
                    python_lab: topic.python_lab,
                    experiment: topic.experiment,
-                   assessment: topic.assessment
+                   assessment: topic.assessment,
+                   overview: topic.overview,
+                   key_ideas: topic.key_ideas,
+                   misconceptions: topic.misconceptions,
+                   examples: topic.examples,
+                   connections: topic.connections
                }) AS learning_topics,
+               collect(DISTINCT concept.name) AS concepts,
+               collect(DISTINCT algorithm.name) AS algorithms,
+               collect(DISTINCT tool.name) AS tools,
                collect(DISTINCT prerequisite.id) AS prerequisites
         ORDER BY chapter.number
         """
@@ -138,6 +149,11 @@ def create_knowledge_graph_blueprint():
                topic.python_lab AS python_lab,
                topic.experiment AS experiment,
                topic.assessment AS assessment,
+               topic.overview AS overview,
+               topic.key_ideas AS key_ideas,
+               topic.misconceptions AS misconceptions,
+               topic.examples AS examples,
+               topic.connections AS connections,
                chapter.id AS chapter_id,
                chapter.number AS chapter_number,
                chapter.title AS chapter_title
