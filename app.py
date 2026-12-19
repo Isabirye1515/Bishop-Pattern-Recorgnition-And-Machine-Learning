@@ -25,8 +25,16 @@ from guassian import (
     conditional_density,
 )
 from multinomial import multinomial_distribution
-from coefficients import polynomial_fit, polynomial_training_experiment
-from bishop_distributions import gaussian_mle, multivariate_gaussian_summary
+from coefficients import (
+    multivariate_polynomial_fit,
+    polynomial_fit,
+    polynomial_training_experiment,
+)
+from bishop_distributions import (
+    distribution_curve,
+    gaussian_mle,
+    multivariate_gaussian_summary,
+)
 from bishop_neural_network import BishopNeuralNetwork
 from hessian import (
     analyze_hessian,
@@ -277,6 +285,33 @@ def polynomial_fit_api():
         }), 400
 
 
+@app.get("/api/polynomial-fit/multivariate")
+def multivariate_polynomial_fit_api():
+    features = [
+        feature.strip()
+        for feature in request.args.get("features", "").split(",")
+        if feature.strip()
+    ]
+    try:
+        degree = int(request.args.get("degree", "1"))
+        raw_slice_value = request.args.get("slice_value")
+        slice_value = float(raw_slice_value) if raw_slice_value is not None else None
+        raw_fixed_values = request.args.get("fixed_values")
+        fixed_values = json.loads(raw_fixed_values) if raw_fixed_values else None
+        if fixed_values is not None and not isinstance(fixed_values, dict):
+            raise ValueError("fixed_values must be a JSON object.")
+        result = multivariate_polynomial_fit(
+            data=data,
+            features=features,
+            degree=degree,
+            fixed_values=fixed_values,
+            slice_value=slice_value,
+        )
+        return jsonify(result)
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error)}), 400
+
+
 @app.post("/api/chapter1/experiment")
 def chapter1_experiment_api():
     payload = request.get_json(silent=True) or {}
@@ -330,7 +365,16 @@ def chapter2_multivariate_gaussian_api():
 def multinomial_api():
     feature = request.args.get("feature", "Type")
     try:
-        result = multinomial_distribution(data, feature)
+        raw_alpha = request.args.get("prior_alpha")
+        prior_alpha = None
+        if raw_alpha is not None:
+            alpha = float(raw_alpha)
+            if not np.isfinite(alpha) or alpha <= 0:
+                raise ValueError("prior_alpha must be greater than zero.")
+            series = data[feature].dropna() if feature in data.columns else []
+            category_count = int(series.nunique())
+            prior_alpha = [alpha] * category_count
+        result = multinomial_distribution(data, feature, prior_alpha)
         return jsonify(result)
     except ValueError as error:
         return jsonify({"error": str(error)}), 400
@@ -408,6 +452,34 @@ def marginal_api():
             "observations_used": int(data[feature].notna().sum()),
         })
 
+    except (ValueError, TypeError) as error:
+        return jsonify({"error": str(error)}), 400
+
+
+@app.get("/api/distribution/model")
+def distribution_model_api():
+    family = request.args.get("family", "").strip().lower()
+    try:
+        points = int(request.args.get("points", "200"))
+        parameters = {}
+        for name in (
+            "mu", "sigma", "shape", "scale", "alpha", "beta",
+            "rate", "trials", "probability",
+        ):
+            raw_value = request.args.get(name)
+            if raw_value is not None:
+                parameters[name] = (
+                    int(raw_value) if name == "trials" else float(raw_value)
+                )
+        raw_alpha = request.args.get("alpha_values")
+        if raw_alpha is not None:
+            parameters["alpha"] = [
+                float(value.strip())
+                for value in raw_alpha.split(",")
+                if value.strip()
+            ]
+        result = distribution_curve(family, parameters, points)
+        return jsonify({"family": family, **result})
     except (ValueError, TypeError) as error:
         return jsonify({"error": str(error)}), 400
 
@@ -642,13 +714,25 @@ def _saved_model_path(model_id: str) -> Path | None:
         path = (MODELS_DIR / f"{model_id}.npz").resolve(strict=True)
     except FileNotFoundError:
         return None
-    if path.parent != MODELS_DIR.resolve():
+    if path.parent != MODELS_DIR.resolve() or not path.is_file():
         return None
-    return path if path.is_file() else None
-
-
-def _saved_model_info(path: Path) -> dict:
     metadata = read_model_artifact_metadata(path)
+    return path if _is_neural_network_artifact(metadata) else None
+
+
+def _is_neural_network_artifact(metadata: dict) -> bool:
+    if metadata.get("artifact_type") == "bishop_neural_network":
+        return True
+    return (
+        "input_size" in metadata
+        and "feature_names" in metadata
+        and ("architecture" in metadata or "hidden_size" in metadata)
+    )
+
+
+def _saved_model_info(path: Path, metadata: dict | None = None) -> dict:
+    if metadata is None:
+        metadata = read_model_artifact_metadata(path)
     input_size = int(metadata["input_size"])
     output_size = int(metadata.get("output_size", 1))
     architecture = metadata.get("architecture") or [
@@ -675,10 +759,11 @@ def _saved_model_info(path: Path) -> dict:
 def neural_network_saved_models_api():
     if not MODELS_DIR.exists():
         return jsonify({"models": []})
-    models = [
-        _saved_model_info(path)
-        for path in sorted(MODELS_DIR.glob("*.npz"), key=lambda item: item.name)
-    ]
+    models = []
+    for path in sorted(MODELS_DIR.glob("*.npz"), key=lambda item: item.name):
+        metadata = read_model_artifact_metadata(path)
+        if _is_neural_network_artifact(metadata):
+            models.append(_saved_model_info(path, metadata))
     return jsonify({"models": models})
 
 

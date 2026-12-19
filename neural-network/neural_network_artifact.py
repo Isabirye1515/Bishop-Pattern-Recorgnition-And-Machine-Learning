@@ -41,6 +41,7 @@ def save_model_artifact(
     if len(target_names) != len(preprocessor.target_names):
         raise ValueError("Artifact target names do not match preprocessing state.")
     metadata = {
+        "artifact_type": "bishop_neural_network",
         "version": ARTIFACT_VERSION,
         "input_size": model.input_size,
         "hidden_size": model.hidden_size,

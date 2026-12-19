@@ -14,6 +14,7 @@ import {
   Divider,
   Stack,
   Box,
+  Chip,
 } from "@mui/material"
 import {
   ComposedChart,
@@ -25,6 +26,8 @@ import {
   Legend,
   CartesianGrid,
   ResponsiveContainer,
+  ScatterChart,
+  Scatter,
 } from "recharts"
 
 type NumericKey =
@@ -78,9 +81,7 @@ const MaximumLikelihood = () => {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [feature, setFeature] = useState<NumericKey>("Price")
-
-  const [mu, setMu] = useState(0)
-  const [sigma2, setSigma2] = useState(1)
+  const [secondFeature, setSecondFeature] = useState<NumericKey>("Rooms")
 
   useEffect(() => {
     const run = async () => {
@@ -99,21 +100,74 @@ const MaximumLikelihood = () => {
   const values = useMemo(
     () =>
       data
-        .map((h) => Number((h as any)[feature]))
-        .filter((v) => Number.isFinite(v) && v > 0),
+        .map((h) => h[feature])
+        .filter((v): v is number => typeof v === "number" && Number.isFinite(v)),
     [data, feature]
   )
+
+  const pairedData = useMemo(() => data.flatMap((house) => {
+    const x = house[feature]
+    const y = house[secondFeature]
+    return typeof x === "number" && Number.isFinite(x)
+      && typeof y === "number" && Number.isFinite(y)
+      ? [{ x, y }]
+      : []
+  }), [data, feature, secondFeature])
+
+  const jointSummary = useMemo(() => {
+    if (pairedData.length < 2) return null
+    const meanX = pairedData.reduce((sum, point) => sum + point.x, 0) / pairedData.length
+    const meanY = pairedData.reduce((sum, point) => sum + point.y, 0) / pairedData.length
+    const covariance = pairedData.reduce(
+      (sum, point) => sum + (point.x - meanX) * (point.y - meanY), 0,
+    ) / pairedData.length
+    const varianceX = pairedData.reduce((sum, point) => sum + (point.x - meanX) ** 2, 0) / pairedData.length
+    const varianceY = pairedData.reduce((sum, point) => sum + (point.y - meanY) ** 2, 0) / pairedData.length
+    const correlationScale = Math.sqrt(varianceX * varianceY)
+    return {
+      meanX,
+      meanY,
+      varianceX,
+      varianceY,
+      covariance,
+      correlation: correlationScale > 0 ? covariance / correlationScale : 0,
+    }
+  }, [pairedData])
+
+  const ellipsePoints = useMemo(() => {
+    if (!jointSummary) return []
+    const { varianceX: a, varianceY: d, covariance: b, meanX, meanY } = jointSummary
+    const root = Math.sqrt((a - d) ** 2 + 4 * b ** 2)
+    const lambda1 = Math.max(0, (a + d + root) / 2)
+    const lambda2 = Math.max(0, (a + d - root) / 2)
+    const angle = 0.5 * Math.atan2(2 * b, a - d)
+    return Array.from({ length: 101 }, (_, index) => {
+      const theta = (index / 100) * Math.PI * 2
+      const major = Math.sqrt(5.991 * lambda1) * Math.cos(theta)
+      const minor = Math.sqrt(5.991 * lambda2) * Math.sin(theta)
+      return {
+        x: meanX + major * Math.cos(angle) - minor * Math.sin(angle),
+        y: meanY + major * Math.sin(angle) + minor * Math.cos(angle),
+      }
+    })
+  }, [jointSummary])
 
   const { mu: mleMu, sigma2: mleSigma2 } = useMemo(
     () => gaussianMLE(values),
     [values]
   )
 
-  useEffect(() => {
-    if (values.length === 0) return
-    setMu(mleMu)
-    setSigma2(mleSigma2)
-  }, [feature, values.length, mleMu, mleSigma2])
+  const [manualParameters, setManualParameters] = useState<{
+    feature: NumericKey | ""
+    mu?: number
+    sigma2?: number
+  }>({ feature: "" })
+  const mu = manualParameters.feature === feature && manualParameters.mu !== undefined
+    ? manualParameters.mu
+    : mleMu
+  const sigma2 = manualParameters.feature === feature && manualParameters.sigma2 !== undefined
+    ? manualParameters.sigma2
+    : mleSigma2
 
   const { xMin, xMax } = useMemo(() => {
     if (values.length === 0) return { xMin: 0, xMax: 1 }
@@ -182,10 +236,23 @@ const MaximumLikelihood = () => {
   if (error) return <Alert severity="error">{error}</Alert>
 
   return (
-    <Grid container spacing={2} sx={{ p: 2, mt: 10 }}>
+    <Grid
+      container
+      spacing={2}
+      sx={{
+        width: "100%",
+        maxWidth: 1320,
+        mx: "auto",
+        px: { xs: 2, md: 4 },
+        pt: { xs: 11, md: 12 },
+        pb: 6,
+      }}
+    >
       <Grid >
-        <Typography variant="h4">p({feature} | μ, σ²)</Typography>
-        <Typography variant="body2" color="text.secondary">
+        <Typography variant="h4" sx={{ textAlign: "center", fontWeight: 800, letterSpacing: "-0.03em" }}>
+          p({feature} | μ, σ²)
+        </Typography>
+        <Typography variant="body2" color="text.secondary" sx={{ textAlign: "center", maxWidth: 760, mx: "auto" }}>
           The orange curve is the Gaussian probability density for your chosen
           μ and σ². The grey dashed curve is the MLE Gaussian (the target you
           are trying to match). The bars are the empirical density of the data.
@@ -198,12 +265,30 @@ const MaximumLikelihood = () => {
           <Select
             value={feature}
             label="Feature"
-            onChange={(e) => setFeature(e.target.value as NumericKey)}
+            onChange={(e) => {
+              const nextFeature = e.target.value as NumericKey
+              setFeature(nextFeature)
+              setManualParameters({ feature: nextFeature })
+            }}
           >
             {NUMERIC_KEYS.map((k) => (
               <MenuItem key={k} value={k}>
                 {k}
               </MenuItem>
+            ))}
+          </Select>
+        </FormControl>
+      </Grid>
+      <Grid>
+        <FormControl size="small" sx={{ minWidth: 220 }}>
+          <InputLabel>Second feature</InputLabel>
+          <Select
+            value={secondFeature}
+            label="Second feature"
+            onChange={(e) => setSecondFeature(e.target.value as NumericKey)}
+          >
+            {NUMERIC_KEYS.filter((key) => key !== feature).map((key) => (
+              <MenuItem key={key} value={key}>{key}</MenuItem>
             ))}
           </Select>
         </FormControl>
@@ -269,8 +354,49 @@ const MaximumLikelihood = () => {
         </ResponsiveContainer>
       </Grid>
 
+      <Grid size={{ xs: 12 }}>
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, boxShadow: "0 10px 28px rgba(15, 23, 42, 0.05)" }}>
+          <Typography variant="h6" gutterBottom>
+            Bivariate Gaussian: {feature} and {secondFeature}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" sx={{ mb: 2 }}>
+            Joint observations and maximum-likelihood mean/covariance summary.
+            The covariance uses the MLE convention (divide by N).
+          </Typography>
+          <Box sx={{ width: "100%", height: 360 }}>
+            <ResponsiveContainer width="100%" height="100%">
+              <ScatterChart margin={{ top: 10, right: 25, bottom: 30, left: 20 }}>
+                <CartesianGrid strokeDasharray="3 3" />
+                <XAxis type="number" dataKey="x" name={feature} label={{ value: feature, position: "insideBottom", offset: -18 }} />
+                <YAxis type="number" dataKey="y" name={secondFeature} label={{ value: secondFeature, angle: -90, position: "insideLeft" }} />
+                <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                <Scatter name="Observed pairs" data={pairedData} fill="#1976d2" fillOpacity={0.45} />
+                <Scatter
+                  name="95% Gaussian contour"
+                  data={ellipsePoints}
+                  line={{ stroke: "#d32f2f", strokeWidth: 2 }}
+                  lineType="joint"
+                  shape={() => <circle r={0} />}
+                  isAnimationActive={false}
+                />
+              </ScatterChart>
+            </ResponsiveContainer>
+          </Box>
+          {jointSummary && (
+            <Stack direction="row" spacing={1} useFlexGap sx={{ mt: 1, flexWrap: "wrap" }}>
+              <Chip label={`N = ${pairedData.length}`} />
+              <Chip label={`μ = (${jointSummary.meanX.toFixed(2)}, ${jointSummary.meanY.toFixed(2)})`} />
+              <Chip label={`Σ₁₁ = ${jointSummary.varianceX.toFixed(2)}`} />
+              <Chip label={`Σ₂₂ = ${jointSummary.varianceY.toFixed(2)}`} />
+              <Chip label={`Σ₁₂ = ${jointSummary.covariance.toFixed(2)}`} />
+              <Chip label={`Correlation = ${jointSummary.correlation.toFixed(3)}`} />
+            </Stack>
+          )}
+        </Paper>
+      </Grid>
+
       <Grid >
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, boxShadow: "0 10px 28px rgba(15, 23, 42, 0.05)" }}>
           <Stack spacing={3}>
             <Box>
               <Typography variant="subtitle1">
@@ -281,7 +407,11 @@ const MaximumLikelihood = () => {
                 max={muMax}
                 step={(muMax - muMin) / 500}
                 value={mu}
-                onChange={(_, v) => setMu(v as number)}
+                onChange={(_, v) => setManualParameters((current) => ({
+                  feature,
+                  mu: v as number,
+                  sigma2: current.feature === feature ? current.sigma2 : mleSigma2,
+                }))}
                 valueLabelDisplay="auto"
               />
             </Box>
@@ -298,7 +428,11 @@ const MaximumLikelihood = () => {
                 max={varMax}
                 step={(varMax - varMin) / 500}
                 value={sigma2}
-                onChange={(_, v) => setSigma2(v as number)}
+                onChange={(_, v) => setManualParameters((current) => ({
+                  feature,
+                  mu: current.feature === feature ? current.mu : mleMu,
+                  sigma2: v as number,
+                }))}
                 valueLabelDisplay="auto"
               />
             </Box>
@@ -307,7 +441,7 @@ const MaximumLikelihood = () => {
       </Grid>
 
       <Grid >
-        <Paper variant="outlined" sx={{ p: 2 }}>
+        <Paper variant="outlined" sx={{ p: 2, borderRadius: 3, boxShadow: "0 10px 28px rgba(15, 23, 42, 0.05)" }}>
           <Typography variant="subtitle2">
             Average log-likelihood per sample
           </Typography>

@@ -133,6 +133,7 @@ def create_knowledge_graph_blueprint():
                goal.title AS goal_title,
                step_link.order AS step_order,
                step.title AS step_title,
+               step.instructions AS step_instructions,
                page.route AS route
         ORDER BY goal.id, step_link.order
         """)
@@ -149,6 +150,7 @@ def create_knowledge_graph_blueprint():
             grouped[item["goal_id"]]["steps"].append({
                 "order": item["step_order"],
                 "title": item["step_title"],
+                "instructions": item["step_instructions"],
                 "route": item["route"],
             })
         return jsonify({"goals": list(grouped.values()), "count": len(grouped)})

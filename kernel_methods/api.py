@@ -20,6 +20,35 @@ from sklearn.preprocessing import StandardScaler
 from sklearn.svm import SVC, SVR
 
 
+def _line_segment_for_level(a, b, offset, level, x_bounds, y_bounds):
+    candidates = []
+    tolerance = 1e-9
+
+    def add_point(x, y):
+        if (
+            x_bounds[0] - tolerance <= x <= x_bounds[1] + tolerance
+            and y_bounds[0] - tolerance <= y <= y_bounds[1] + tolerance
+            and not any(np.allclose((x, y), point, atol=tolerance) for point in candidates)
+        ):
+            candidates.append((float(x), float(y)))
+
+    if abs(b) > tolerance:
+        for x in x_bounds:
+            add_point(x, (level - offset - a * x) / b)
+    if abs(a) > tolerance:
+        for y in y_bounds:
+            add_point((level - offset - b * y) / a, y)
+
+    if len(candidates) < 2:
+        return None
+
+    start, end = candidates[:2]
+    return {
+        "start": {"x": start[0], "y": start[1]},
+        "end": {"x": end[0], "y": end[1]},
+    }
+
+
 def create_kernel_methods_blueprint(dataset_path: Path) -> Blueprint:
     blueprint = Blueprint("kernel_methods", __name__, url_prefix="/api/kernel-methods")
     frame = pd.read_csv(dataset_path)
@@ -109,6 +138,7 @@ def create_kernel_methods_blueprint(dataset_path: Path) -> Blueprint:
                 X, y, test_size=test_fraction, random_state=int(payload.get("seed", 42)),
             )
 
+        X_train_raw = X_train.copy()
         scaler = StandardScaler()
         X_train = scaler.fit_transform(X_train)
         X_test = scaler.transform(X_test)
@@ -150,7 +180,77 @@ def create_kernel_methods_blueprint(dataset_path: Path) -> Blueprint:
         support_vectors = getattr(model, "support_vectors_", None)
         support_values = None
         if support_vectors is not None:
-            support_values = support_vectors[:200].tolist()
+            support_values = scaler.inverse_transform(support_vectors[:200]).tolist()
+
+        margin_plot = None
+        if (
+            task == "classification"
+            and method == "svc"
+            and kernel == "linear"
+            and X_train_raw.shape[1] == 2
+            and len(model.classes_) == 2
+        ):
+            def class_label(value):
+                if target in numeric:
+                    bin_index = int(value)
+                    if 0 <= bin_index < len(target_labels):
+                        return target_labels[bin_index]
+                    return f"bin {bin_index}"
+                return str(value)
+
+            def padded_bounds(values):
+                low = float(np.min(values))
+                high = float(np.max(values))
+                padding = max((high - low) * 0.05, 1e-6)
+                return [low - padding, high + padding]
+
+            x_bounds = padded_bounds(X_train_raw[:, 0])
+            y_bounds = padded_bounds(X_train_raw[:, 1])
+            weights = model.coef_[0]
+            a = float(weights[0] / scaler.scale_[0])
+            b = float(weights[1] / scaler.scale_[1])
+            offset = float(
+                model.intercept_[0]
+                - a * scaler.mean_[0]
+                - b * scaler.mean_[1]
+            )
+            lines = []
+            for level, label in (
+                (-1.0, "Negative margin (-1)"),
+                (0.0, "Decision boundary"),
+                (1.0, "Positive margin (+1)"),
+            ):
+                segment = _line_segment_for_level(
+                    a, b, offset, level, x_bounds, y_bounds
+                )
+                if segment is not None:
+                    lines.append({"level": level, "label": label, **segment})
+
+            if any(line["level"] == 0 for line in lines):
+                margin_plot = {
+                    "x_feature": features[0],
+                    "y_feature": features[1],
+                    "x_bounds": x_bounds,
+                    "y_bounds": y_bounds,
+                    "classes": [class_label(value) for value in model.classes_],
+                    "observations": [
+                        {
+                            "x": float(vector[0]),
+                            "y": float(vector[1]),
+                            "class_name": class_label(y_train[index]),
+                        }
+                        for index, vector in enumerate(X_train_raw)
+                    ],
+                    "support_vectors": [
+                        {
+                            "x": float(X_train_raw[index, 0]),
+                            "y": float(X_train_raw[index, 1]),
+                            "class_name": class_label(y_train[index]),
+                        }
+                        for index in support_indices[:200]
+                    ],
+                    "lines": lines,
+                }
 
         return jsonify({
             "method": method,
@@ -166,6 +266,7 @@ def create_kernel_methods_blueprint(dataset_path: Path) -> Blueprint:
             "support_vector_count": int(len(support_indices)) if support_indices is not None else None,
             "support_vectors": support_values,
             "support_vector_limit": 200,
+            "margin_plot": margin_plot,
             "parameters": {
                 "C": C,
                 "gamma": gamma,

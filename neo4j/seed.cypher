@@ -15,6 +15,11 @@ FOR (node:Concept) REQUIRE node.name IS UNIQUE;
 CREATE CONSTRAINT topic_id IF NOT EXISTS
 FOR (node:Topic) REQUIRE node.id IS UNIQUE;
 
+MATCH (goal:Goal {id: "explore-prml-graph-labs"})-[:HAS_STEP]->(step:GuideStep)
+DETACH DELETE step;
+MATCH (goal:Goal {id: "explore-prml-graph-labs"})
+DETACH DELETE goal;
+
 UNWIND [
   {
     id: "train-neural-network",
@@ -35,6 +40,41 @@ UNWIND [
     id: "train-linear-classifier",
     title: "Train a linear classification model",
     description: "Configure class labels, train a classifier, and inspect its evaluation."
+  },
+  {
+    id: "visualize-numeric-categorical-data",
+    title: "Visualise numeric and categorical data",
+    description: "Create univariate distributions and multivariate comparisons on the Data Visualisation page."
+  },
+  {
+    id: "fit-polynomial-model",
+    title: "Fit a polynomial model",
+    description: "Fit and interpret a univariate curve or a multivariate polynomial slice on the Polynomial Curve Fitting page."
+  },
+  {
+    id: "compare-gaussian-mle",
+    title: "Compare Gaussian parameters with maximum likelihood",
+    description: "Compare chosen Gaussian parameters with the maximum-likelihood fit and inspect a bivariate Gaussian summary."
+  },
+  {
+    id: "explore-probability-distributions",
+    title: "Explore probability distributions",
+    description: "Plot marginal, conditional, and parameterized distributions using the controls on the Probability Distribution Explorer page."
+  },
+  {
+    id: "compare-multinomial-probabilities",
+    title: "Compare multinomial probabilities",
+    description: "Compare category-wise maximum-likelihood estimates with Dirichlet posterior means on the Multinomial Distribution page."
+  },
+  {
+    id: "inspect-bernoulli-bayes",
+    title: "Inspect a Bayesian Bernoulli update",
+    description: "Explore the discrete feature plot and see how Beta prior parameters change the Bernoulli posterior on the Bayesian Bernoulli page."
+  },
+  {
+    id: "visualize-svm-margin",
+    title: "Visualise SVM decision margins",
+    description: "Train a binary linear support-vector classifier and inspect its separating line, margin lines, and support vectors in Kernel Methods Studio."
   }
 ] AS row
 MERGE (goal:Goal {id: row.id})
@@ -171,6 +211,186 @@ UNWIND [
     route: "/linear-models/test",
     instructions: "Export the trained model, select it in the tester, and inspect predictions or evaluation metrics.",
     control: "Export model / Saved model / Evaluate"
+  },
+  {
+    id: "visualize-numeric-categorical-data:1",
+    goalId: "visualize-numeric-categorical-data",
+    order: 1,
+    title: "Plot one variable",
+    page: "Data Visualisation",
+    route: "/scatter-graph",
+    instructions: "Set Visualization format to Univariate distribution, choose a numeric or discrete Variable, then select Plot distribution. Read the resulting density line for numeric data or probability bars for categorical data.",
+    control: "Visualization format / Variable / Plot distribution"
+  },
+  {
+    id: "visualize-numeric-categorical-data:2",
+    goalId: "visualize-numeric-categorical-data",
+    order: 2,
+    title: "Compare numeric features",
+    page: "Data Visualisation",
+    route: "/scatter-graph",
+    instructions: "Set Visualization format to Multivariate analysis and Multivariate view to Numeric relationships. Choose different X-axis and Y-axis numeric features; optionally choose Stratify by category to color groups, then compare the scatter plot and its axis labels.",
+    control: "Visualization format / Multivariate view / X-axis numeric feature / Y-axis numeric feature / Stratify by category"
+  },
+  {
+    id: "visualize-numeric-categorical-data:3",
+    goalId: "visualize-numeric-categorical-data",
+    order: 3,
+    title: "Compare a numeric measure by category",
+    page: "Data Visualisation",
+    route: "/scatter-graph",
+    instructions: "Choose Numeric outcome by category under Multivariate view, then select a Categorical feature and Numeric measure. Compare the plotted observations across categories; infrequent categories may be grouped as Other.",
+    control: "Multivariate view / Categorical feature / Numeric measure"
+  },
+  {
+    id: "visualize-numeric-categorical-data:4",
+    goalId: "visualize-numeric-categorical-data",
+    order: 4,
+    title: "Cross-tabulate two categories",
+    page: "Data Visualisation",
+    route: "/scatter-graph",
+    instructions: "Choose Categorical cross-tabulation under Multivariate view. Select different values for Rows / first category and Columns / second category, then read the stacked bars as counts of co-occurring category pairs.",
+    control: "Multivariate view / Rows / first category / Columns / second category"
+  },
+  {
+    id: "fit-polynomial-model:1",
+    goalId: "fit-polynomial-model",
+    order: 1,
+    title: "Fit a univariate curve",
+    page: "Polynomial Curve Fitting",
+    route: "/polynomial-fit",
+    instructions: "Leave the input switch at One input feature, choose the X-axis Feature and Polynomial Degree, then select Fit Polynomial. Inspect the fitted curve and the reported fit results.",
+    control: "One input feature / X-axis Feature / Polynomial Degree / Fit Polynomial"
+  },
+  {
+    id: "fit-polynomial-model:2",
+    goalId: "fit-polynomial-model",
+    order: 2,
+    title: "Fit a multivariate curve slice",
+    page: "Polynomial Curve Fitting",
+    route: "/polynomial-fit",
+    instructions: "Turn on the input switch, choose the X-axis Feature, and select one to four Additional input features. Enter a value in each held-constant field, choose a degree from 1 to 5, and select Fit Polynomial. The plotted curve varies the X-axis feature while holding the others at your values.",
+    control: "Input switch / X-axis Feature / Additional input features / Held constant / Polynomial Degree / Fit Polynomial"
+  },
+  {
+    id: "compare-gaussian-mle:1",
+    goalId: "compare-gaussian-mle",
+    order: 1,
+    title: "Compare a Gaussian with its MLE",
+    page: "Maximum Likelihood",
+    route: "/maximum-likelihood",
+    instructions: "Choose a numeric Feature. Move the mean μ and variance σ² sliders and compare your orange Gaussian curve with the dashed MLE curve and the empirical density; use the average log-likelihood values to see how closely your parameters match the MLE.",
+    control: "Feature / Mean μ / Variance σ²"
+  },
+  {
+    id: "compare-gaussian-mle:2",
+    goalId: "compare-gaussian-mle",
+    order: 2,
+    title: "Inspect a bivariate Gaussian summary",
+    page: "Maximum Likelihood",
+    route: "/maximum-likelihood",
+    instructions: "Choose a different Second feature. Inspect the paired observations and 95% Gaussian contour, then read the displayed means, variances, covariance, and correlation for the selected feature pair.",
+    control: "Second feature / Bivariate Gaussian chart / Covariance summary"
+  },
+  {
+    id: "explore-probability-distributions:1",
+    goalId: "explore-probability-distributions",
+    order: 1,
+    title: "Plot a marginal distribution",
+    page: "Probability Distribution Explorer",
+    route: "/guassian",
+    instructions: "Optionally adjust KDE bandwidth and Graph points, choose a Feature under Marginal distribution, then select Plot marginal distribution. Read the plotted density or discrete probability mass and its observations-used count.",
+    control: "KDE bandwidth / Graph points / Feature / Plot marginal distribution"
+  },
+  {
+    id: "explore-probability-distributions:2",
+    goalId: "explore-probability-distributions",
+    order: 2,
+    title: "Plot a conditional distribution",
+    page: "Probability Distribution Explorer",
+    route: "/guassian",
+    instructions: "Choose a Target feature and one or more Conditioning features. Enter a value for every selected condition, using a number for numeric features or a category for categorical features, then select Plot conditional distribution and inspect the conditioned result.",
+    control: "Target feature / Conditioning features / Condition values / Plot conditional distribution"
+  },
+  {
+    id: "explore-probability-distributions:3",
+    goalId: "explore-probability-distributions",
+    order: 3,
+    title: "Explore a parameterized family",
+    page: "Probability Distribution Explorer",
+    route: "/guassian",
+    instructions: "Choose a Distribution family, enter its displayed parameters, and select Plot distribution. Compare the resulting probability mass or density; for Dirichlet, interpret the curves as component marginals.",
+    control: "Distribution family / Parameters / Plot distribution"
+  },
+  {
+    id: "compare-multinomial-probabilities:1",
+    goalId: "compare-multinomial-probabilities",
+    order: 1,
+    title: "Adjust the Dirichlet prior",
+    page: "Multinomial Distribution",
+    route: "/multinomial",
+    instructions: "In a feature panel, enter a positive value for Symmetric Dirichlet prior α. The chart updates as you type; compare the MLE and Dirichlet posterior mean lines across categories to see how the prior smooths category probabilities.",
+    control: "Symmetric Dirichlet prior α / MLE line / Dirichlet posterior mean line"
+  },
+  {
+    id: "compare-multinomial-probabilities:2",
+    goalId: "compare-multinomial-probabilities",
+    order: 2,
+    title: "Interpret the probability summary",
+    page: "Multinomial Distribution",
+    route: "/multinomial",
+    instructions: "Read N and K above the chart to identify the observation and category counts. Compare the displayed log-likelihood, multinomial coefficient, and Dirichlet density values while varying α.",
+    control: "N / K / Log-likelihood / Log multinomial coefficient / Dirichlet PDF at MLE"
+  },
+  {
+    id: "inspect-bernoulli-bayes:1",
+    goalId: "inspect-bernoulli-bayes",
+    order: 1,
+    title: "View a discrete feature distribution",
+    page: "Bayesian Bernoulli",
+    route: "/binomial-graph",
+    instructions: "In the Discrete Distribution panel, choose Rooms, Bathroom, Car, or Bedroom2 from Select Feature. The line chart updates to show the probability of each observed value.",
+    control: "Select Feature"
+  },
+  {
+    id: "inspect-bernoulli-bayes:2",
+    goalId: "inspect-bernoulli-bayes",
+    order: 2,
+    title: "Update the Bernoulli probability",
+    page: "Bayesian Bernoulli",
+    route: "/binomial-graph",
+    instructions: "In the Bayesian Bernoulli panel, set positive Prior α and Prior β values, choose a Price feature, and set Grid points. The chart updates automatically; compare the prior, likelihood, and posterior curves and read the threshold, sample count, successes, and MLE summary.",
+    control: "Prior α / Prior β / Price feature / Grid points / Prior / Likelihood / Posterior"
+  },
+  {
+    id: "visualize-svm-margin:1",
+    goalId: "visualize-svm-margin",
+    order: 1,
+    title: "Choose a binary classification view",
+    page: "Kernel Methods Studio",
+    route: "/kernel-methods",
+    instructions: "Set Task to Classification, choose exactly two Input vectors, and select a numeric Target with Quantile bins set to 2. This gives the margin plot a two-dimensional feature plane and two classes.",
+    control: "Task / Input vectors / Target / Quantile bins for numeric targets"
+  },
+  {
+    id: "visualize-svm-margin:2",
+    goalId: "visualize-svm-margin",
+    order: 2,
+    title: "Train a linear support-vector classifier",
+    page: "Kernel Methods Studio",
+    route: "/kernel-methods",
+    instructions: "Choose Support Vector Classification (SVC), set Kernel to Linear, adjust C / regularization if needed, then select Train kernel method.",
+    control: "Method / Kernel / C / regularization / Train kernel method"
+  },
+  {
+    id: "visualize-svm-margin:3",
+    goalId: "visualize-svm-margin",
+    order: 3,
+    title: "Read the boundary, margins, and support vectors",
+    page: "Kernel Methods Studio",
+    route: "/kernel-methods",
+    instructions: "In the result plot, compare the two class colors, the solid decision boundary, and the dashed -1/+1 margin lines. Red diamonds mark the support vectors that determine the boundary; compare their count with the classification accuracy.",
+    control: "Decision boundary / Margin lines / Support vectors / Accuracy"
   }
 ] AS row
 MERGE (step:GuideStep {id: row.id})
@@ -398,6 +618,7 @@ SET chapter.number = row.number,
     chapter.keyEquations = row.equations;
 
 UNWIND [
+  {chapterId: "chapter-1", title: "Data visualisation", description: "Explore univariate distributions, numeric associations, numeric-by-category comparisons, and categorical cross-tabs.", mode: "explore", route: "/scatter-graph"},
   {chapterId: "chapter-1", title: "Polynomial curve fitting", description: "Fit increasingly complex polynomial models.", mode: "explore", route: "/polynomial-fit"},
   {chapterId: "chapter-1", title: "Maximum likelihood", description: "Connect squared error to Gaussian-noise likelihood.", mode: "derive", route: "/maximum-likelihood"},
   {chapterId: "chapter-1", title: "Overfitting", description: "Compare training and test behavior as degree increases.", mode: "practice"},
@@ -407,8 +628,8 @@ UNWIND [
   {chapterId: "chapter-3", title: "Polynomial and basis fitting", description: "Examine basis-function regression.", mode: "explore", route: "/polynomial-fit"},
   {chapterId: "chapter-4", title: "Classification roadmap", description: "Relate discrimination and posterior probabilities.", mode: "learn"},
   {chapterId: "chapter-5", title: "Melbourne neural-network laboratory", description: "Train and inspect a Bishop-style network.", mode: "explore", route: "/neural-network"},
-  {chapterId: "chapter-6", title: "Kernel laboratory", description: "Plan a kernel-matrix and Gaussian-process experiment.", mode: "explore"},
-  {chapterId: "chapter-7", title: "Margin laboratory", description: "Explore support-vector geometry.", mode: "explore"},
+  {chapterId: "chapter-6", title: "Kernel laboratory", description: "Train kernel models and compare kernel geometry.", mode: "explore", route: "/kernel-methods"},
+  {chapterId: "chapter-7", title: "Margin laboratory", description: "Train a support-vector classifier and inspect its margin geometry.", mode: "explore", route: "/kernel-methods"},
   {chapterId: "chapter-8", title: "Graphical-model builder", description: "Represent variables and conditional distributions.", mode: "explore", route: "/graphical-models"},
   {chapterId: "chapter-9", title: "Mixture laboratory", description: "Follow responsibility and parameter updates.", mode: "explore"},
   {chapterId: "chapter-10", title: "Variational approximation", description: "Compare exact and approximate distributions.", mode: "explore"},
@@ -530,7 +751,15 @@ UNWIND [
   {goalId: "train-neural-network", chapterId: "chapter-5"},
   {goalId: "explore-graphical-model", chapterId: "chapter-8"},
   {goalId: "train-linear-regression", chapterId: "chapter-3"},
-  {goalId: "train-linear-classifier", chapterId: "chapter-4"}
+  {goalId: "train-linear-classifier", chapterId: "chapter-4"},
+  {goalId: "visualize-numeric-categorical-data", chapterId: "chapter-1"},
+  {goalId: "fit-polynomial-model", chapterId: "chapter-1"},
+  {goalId: "compare-gaussian-mle", chapterId: "chapter-1"},
+  {goalId: "explore-probability-distributions", chapterId: "chapter-2"},
+  {goalId: "compare-multinomial-probabilities", chapterId: "chapter-2"},
+  {goalId: "inspect-bernoulli-bayes", chapterId: "chapter-2"},
+  {goalId: "visualize-svm-margin", chapterId: "chapter-6"},
+  {goalId: "visualize-svm-margin", chapterId: "chapter-7"}
 ] AS row
 MATCH (goal:Goal {id: row.goalId})
 MATCH (chapter:Chapter {id: row.chapterId})

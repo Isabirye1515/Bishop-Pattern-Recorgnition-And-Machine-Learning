@@ -68,7 +68,19 @@ const DistributionGraph = () => {
   }, [feature]);
 
   return (
-    <Paper elevation={3} sx={{ p: 4, mt: 5, maxWidth: 800, mx: "auto" }}>
+    <Paper
+      elevation={3}
+      sx={{
+        p: { xs: 2.5, md: 4 },
+        mt: 2,
+        maxWidth: 800,
+        mx: "auto",
+        border: "1px solid",
+        borderColor: "rgba(148, 163, 184, 0.22)",
+        borderRadius: 3,
+        boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
+      }}
+    >
 
       <Typography variant="h4" sx={{ textAlign: "center", mb: 4 }}>
         Discrete Distribution
@@ -154,7 +166,19 @@ const BernoulliBayesGraph = () => {
   }, [priorAlpha, priorBeta, priceFeature, points]);
 
   return (
-    <Paper elevation={3} sx={{ p: 4, mt: 5, maxWidth: 800, mx: "auto" }}>
+    <Paper
+      elevation={3}
+      sx={{
+        p: { xs: 2.5, md: 4 },
+        mt: 2,
+        maxWidth: 800,
+        mx: "auto",
+        border: "1px solid",
+        borderColor: "rgba(148, 163, 184, 0.22)",
+        borderRadius: 3,
+        boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
+      }}
+    >
 
       <Typography variant="h4" sx={{ textAlign: "center", mb: 4 }}>
         Bayesian Bernoulli
@@ -275,7 +299,16 @@ const BernoulliBayesGraph = () => {
 
 const StatsPage = () => {
   return (
-    <Box sx={{ p: 3 }}>
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: 900,
+        mx: "auto",
+        p: { xs: 2, md: 3 },
+        pt: { xs: 10, md: 12 },
+        pb: 6,
+      }}
+    >
       <DistributionGraph />
       <BernoulliBayesGraph />
     </Box>

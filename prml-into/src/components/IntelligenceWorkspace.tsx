@@ -52,7 +52,7 @@ type Chapter = {
 type Goal = {
   id: string;
   title: string;
-  steps: Array<{ order: number; title: string; route: string }>;
+  steps: Array<{ order: number; title: string; instructions?: string; route: string }>;
 };
 
 type LearningTopic = {
@@ -459,8 +459,15 @@ export default function IntelligenceWorkspace({
                 {goals
                   .filter((goal) => {
                     const routeText = `${goal.id} ${goal.title} ${goal.steps.map((step) => `${step.route} ${step.title}`).join(" ")}`.toLowerCase();
-                    const page = path.toLowerCase();
+                    const normalizeRoute = (route: string) =>
+                      route.replace(/\/+$/, "").toLowerCase() || "/";
+                    const page = normalizeRoute(path);
+                    const opensCurrentPage = goal.steps.some((step) => {
+                      const route = normalizeRoute(step.route);
+                      return page === route || (route !== "/" && page.startsWith(`${route}/`));
+                    });
                     return (
+                      opensCurrentPage ||
                       (page.includes("/linear-models/test") && routeText.includes("test-linear-model")) ||
                       (page.includes("/neural-network/test") && routeText.includes("test-neural-network")) ||
                       (page.includes("/graphical-models/test") && routeText.includes("test-graphical-model")) ||
@@ -501,6 +508,11 @@ function CardLikeGuide({
           <Box key={`${goal.id}-${step.order}`} sx={{ mt: 1 }}>
             <Typography variant="body2" sx={{ fontWeight: 700 }}>{step.order}. {step.title}</Typography>
             <Typography variant="caption" color="text.secondary">{step.route}</Typography>
+            {step.instructions && (
+              <Typography variant="body2" color="text.secondary" sx={{ mt: 0.5 }}>
+                {step.instructions}
+              </Typography>
+            )}
           </Box>
         ))}
       {goal.steps[0]?.route && (

@@ -17,6 +17,7 @@ import {
 } from "@mui/material";
 import {
   CartesianGrid,
+  ReferenceLine,
   ResponsiveContainer,
   Scatter,
   ScatterChart,
@@ -46,8 +47,25 @@ type Result = {
   classes: string[];
   support_vector_count: number | null;
   support_vectors?: number[][];
+  margin_plot?: {
+    x_feature: string;
+    y_feature: string;
+    x_bounds: [number, number];
+    y_bounds: [number, number];
+    classes: string[];
+    observations: Array<{ x: number; y: number; class_name: string }>;
+    support_vectors: Array<{ x: number; y: number; class_name: string }>;
+    lines: Array<{
+      level: number;
+      label: string;
+      start: { x: number; y: number };
+      end: { x: number; y: number };
+    }>;
+  } | null;
   parameters: Record<string, number | string>;
 };
+
+const CLASS_COLORS = ["#2563eb", "#f97316", "#16a34a", "#9333ea", "#0891b2"];
 
 async function postJson<T>(url: string, body: unknown): Promise<T> {
   const response = await fetch(url, {
@@ -121,9 +139,24 @@ export default function KernelMethodsStudio() {
   }
 
   return (
-    <Box sx={{ p: 3, pt: 10, maxWidth: 1180, mx: "auto" }}>
-      <Typography variant="h3" gutterBottom>Kernel Methods Studio</Typography>
-      <Typography color="text.secondary" sx={{ mb: 3 }}>
+    <Box
+      sx={{
+        width: "100%",
+        maxWidth: 1240,
+        mx: "auto",
+        px: { xs: 2, md: 4 },
+        pt: { xs: 10, md: 12 },
+        pb: 6,
+      }}
+    >
+      <Typography
+        variant="h3"
+        gutterBottom
+        sx={{ textAlign: "center", fontWeight: 800, letterSpacing: "-0.03em" }}
+      >
+        Kernel Methods Studio
+      </Typography>
+      <Typography color="text.secondary" sx={{ mb: 4, mx: "auto", maxWidth: 820, textAlign: "center" }}>
         Train support-vector, kernel-ridge, and Gaussian-process models on the retail dataset.
         Select input vectors and one target, then tune kernel geometry and regularization.
       </Typography>
@@ -131,7 +164,10 @@ export default function KernelMethodsStudio() {
       {options && (
         <Grid container spacing={2}>
           <Grid size={{ xs: 12, md: 5 }}>
-            <Card variant="outlined">
+            <Card
+              variant="outlined"
+              sx={{ height: "100%", borderRadius: 3, boxShadow: "0 12px 32px rgba(15, 23, 42, 0.05)" }}
+            >
               <CardContent>
                 <Typography variant="h6" gutterBottom>Data and task</Typography>
                 <Typography variant="caption" color="text.secondary">
@@ -177,7 +213,10 @@ export default function KernelMethodsStudio() {
             </Card>
           </Grid>
           <Grid size={{ xs: 12, md: 7 }}>
-            <Card variant="outlined">
+            <Card
+              variant="outlined"
+              sx={{ height: "100%", borderRadius: 3, boxShadow: "0 12px 32px rgba(15, 23, 42, 0.05)" }}
+            >
               <CardContent>
                 <Typography variant="h6" gutterBottom>Kernel method and parameters</Typography>
                 <FormControl fullWidth>
@@ -224,7 +263,10 @@ export default function KernelMethodsStudio() {
         </Grid>
       )}
       {result && (
-        <Card variant="outlined" sx={{ mt: 2 }}>
+        <Card
+          variant="outlined"
+          sx={{ mt: 3, borderRadius: 3, boxShadow: "0 14px 36px rgba(15, 23, 42, 0.06)" }}
+        >
           <CardContent>
             <Typography variant="h5" gutterBottom>Result</Typography>
             <Typography>
@@ -241,7 +283,73 @@ export default function KernelMethodsStudio() {
             {result.support_vector_count !== null && (
               <Typography sx={{ mt: 2 }}>Support vectors: {result.support_vector_count}</Typography>
             )}
-            {result.support_vectors?.length && features.length >= 2 ? (
+            {result.margin_plot ? (
+              <Box sx={{ height: { xs: 360, md: 440 }, mt: 3 }}>
+                <Typography variant="subtitle1" gutterBottom sx={{ fontWeight: 700 }}>
+                  Linear SVM decision boundary and margins
+                </Typography>
+                <ResponsiveContainer width="100%" height="82%">
+                  <ScatterChart margin={{ top: 16, right: 24, bottom: 30, left: 18 }}>
+                    <CartesianGrid strokeDasharray="3 3" />
+                    <XAxis
+                      dataKey="x"
+                      name={result.margin_plot.x_feature}
+                      type="number"
+                      domain={result.margin_plot.x_bounds}
+                      label={{ value: result.margin_plot.x_feature, position: "insideBottom", offset: -18 }}
+                    />
+                    <YAxis
+                      dataKey="y"
+                      name={result.margin_plot.y_feature}
+                      type="number"
+                      domain={result.margin_plot.y_bounds}
+                      label={{ value: result.margin_plot.y_feature, angle: -90, position: "insideLeft" }}
+                    />
+                    <Tooltip cursor={{ strokeDasharray: "3 3" }} />
+                    {result.margin_plot.classes.map((className, index) => (
+                      <Scatter
+                        key={className}
+                        name={className}
+                        data={result.margin_plot?.observations.filter((point) => point.class_name === className) ?? []}
+                        fill={CLASS_COLORS[index % CLASS_COLORS.length]}
+                        fillOpacity={0.55}
+                      />
+                    ))}
+                    {result.margin_plot.lines.map((line) => (
+                      <ReferenceLine
+                        key={line.level}
+                        segment={[line.start, line.end]}
+                        stroke={line.level === 0 ? "#0f172a" : "#dc2626"}
+                        strokeWidth={line.level === 0 ? 2.5 : 1.8}
+                        strokeDasharray={line.level === 0 ? undefined : "7 5"}
+                      />
+                    ))}
+                    <Scatter
+                      name="Support vectors"
+                      data={result.margin_plot.support_vectors}
+                      fill="#dc2626"
+                      stroke="#ffffff"
+                      strokeWidth={1.5}
+                      shape="diamond"
+                    />
+                  </ScatterChart>
+                </ResponsiveContainer>
+                <Stack direction="row" spacing={2} useFlexGap sx={{ flexWrap: "wrap", alignItems: "center" }}>
+                  {result.margin_plot.classes.map((className, index) => (
+                    <Stack key={className} direction="row" spacing={0.75} sx={{ alignItems: "center" }}>
+                      <Box sx={{ width: 10, height: 10, borderRadius: "50%", bgcolor: CLASS_COLORS[index % CLASS_COLORS.length] }} />
+                      <Typography variant="caption">{className}</Typography>
+                    </Stack>
+                  ))}
+                  <Typography variant="caption" color="text.secondary">
+                    Support vectors (red diamonds); solid: boundary; dashed: margins
+                  </Typography>
+                </Stack>
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
+                  Margin lines are decision-function levels -1 and +1; the axes show the original feature values.
+                </Typography>
+              </Box>
+            ) : result.support_vectors?.length && features.length >= 2 ? (
               <Box sx={{ height: 320, mt: 2 }}>
                 <Typography variant="subtitle1" gutterBottom>
                   Support vectors in the first two selected input dimensions
@@ -256,11 +364,17 @@ export default function KernelMethodsStudio() {
                       name="Support vectors"
                       data={result.support_vectors.map((vector) => ({ x: vector[0], y: vector[1] }))}
                       fill="#4f46e5"
+                      shape="diamond"
                     />
                   </ScatterChart>
                 </ResponsiveContainer>
               </Box>
             ) : null}
+            {result.task === "classification" && result.method === "svc" && !result.margin_plot && (
+              <Alert severity="info" sx={{ mt: 2 }}>
+                To show a 2D decision boundary and margin lines, choose exactly two input vectors, a binary target, and the Linear kernel.
+              </Alert>
+            )}
             <Typography variant="caption" color="text.secondary" sx={{ mt: 1, display: "block" }}>
               Inputs: {result.features.join(", ")} · Target: {result.target}
             </Typography>

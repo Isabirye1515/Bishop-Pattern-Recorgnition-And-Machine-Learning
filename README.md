@@ -16,10 +16,27 @@ knowledge graph.
 - Bishop PDF access from `/learn`
 - Neural-network, linear-model, and graphical-model studios
 - Saved-model testers for neural, linear, and graphical models
+- Interactive polynomial, maximum-likelihood, and probability-distribution labs
 - Repository-wide intent/routing guidance
 - Neo4j-backed chapters, topics, concepts, goals, and prerequisites
 - Gemini/Google AI Studio tutor integration
 - Context-aware guidance and optional page-guide assistance
+
+### Interactive chart labs
+
+- `/scatter-graph`: plot univariate numeric/categorical distributions,
+  numeric associations with optional category stratification, numeric outcomes
+  by category, or categorical cross-tabs.
+- `/polynomial-fit`: fit one-input curves or polynomials with up to five
+  inputs; the multivariate view plots a slice over one feature while you set
+  the values of the other inputs, and reports standardized coefficients.
+- `/maximum-likelihood`: adjust the univariate Gaussian mean and variance, or
+  inspect a bivariate Gaussian's observations, covariance, and 95% contour.
+- `/guassian`: explore empirical marginal/conditional distributions and plot
+  Gaussian, Gamma, Beta, Poisson, Binomial, Bernoulli, and Dirichlet curves
+  from explicit parameters.
+- `/multinomial`: compare category probabilities with Dirichlet posterior
+  means and adjust the symmetric prior concentration.
 
 ## Quick start
 
@@ -211,6 +228,10 @@ cd prml-into
 npm install
 npm run dev
 ```
+
+The Vite `/api` proxy defaults to `http://127.0.0.1:5000`. Override it with
+`VITE_API_PROXY_TARGET` when the backend is hosted elsewhere; Docker Compose
+sets it to `http://backend:5000`.
 
 Backend virtual environment:
 

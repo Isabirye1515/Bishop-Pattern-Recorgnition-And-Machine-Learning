@@ -62,6 +62,8 @@ services:
     build: ./prml-into
     ports:
       - "5173:5173"
+    environment:
+      VITE_API_PROXY_TARGET: http://backend:5000
     volumes:
       - ./prml-into:/app
       - frontend_node_modules:/app/node_modules

@@ -1,10 +1,36 @@
 import io
+import json
 import zipfile
 
 import numpy as np
 import pandas as pd
 
 import app as backend
+
+
+def test_saved_neural_network_listing_ignores_linear_model_artifacts(
+    tmp_path, monkeypatch
+):
+    models_dir = tmp_path / "modles"
+    models_dir.mkdir()
+    np.savez_compressed(
+        models_dir / "lin-example.npz",
+        metadata=np.asarray(json.dumps({
+            "version": 1,
+            "model_id": "lin-example",
+            "model_type": "regression",
+            "feature_names": ["Rooms"],
+            "target_names": ["Price"],
+        })),
+    )
+    monkeypatch.setattr(backend, "MODELS_DIR", models_dir)
+    client = backend.app.test_client()
+
+    response = client.get("/api/neural-network/models")
+
+    assert response.status_code == 200
+    assert response.json == {"models": []}
+    assert client.get("/api/neural-network/models/lin-example").status_code == 404
 
 
 def test_training_response_exposes_actual_and_predicted_held_out_rows(monkeypatch):

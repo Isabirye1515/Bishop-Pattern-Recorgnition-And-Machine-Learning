@@ -1,16 +1,19 @@
 import {
+  Alert,
   Box,
+  CircularProgress,
   Paper,
+  TextField,
   Typography,
 } from "@mui/material";
 
 import { useEffect, useState } from "react";
 
 import {
-  Bar,
-  BarChart,
   CartesianGrid,
   Legend,
+  Line,
+  LineChart,
   ResponsiveContainer,
   Tooltip,
   XAxis,
@@ -18,25 +21,10 @@ import {
 } from "recharts";
 
 import {
-  getFromServer,
   CATEGORY_LABELS,
   type MultinomialItem,
   type MultinomialResponse,
 } from "../../utils";
-
-
-const COLORS = [
-  "#8884d8",
-  "#82ca9d",
-  "#ff7300",
-  "#ffc658",
-  "#ff8042",
-  "#0088fe",
-  "#00c49f",
-  "#ffbb28",
-  "#a4de6c",
-  "#d0ed57",
-];
 
 
 const FEATURES = [
@@ -56,17 +44,42 @@ interface MultinomialChartProps {
 const MultinomialChart = ({ feature, label }: MultinomialChartProps) => {
   const [chartData, setChartData] = useState<MultinomialItem[]>([]);
   const [meta, setMeta] = useState<MultinomialResponse | null>(null);
+  const [priorAlpha, setPriorAlpha] = useState("1");
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
 
   useEffect(() => {
-    getFromServer(
-      `/api/multinomial?feature=${feature}`,
-      (data: MultinomialResponse) => {
-        if (!data || (data as any).error) return;
-        setChartData(data.combined);
-        setMeta(data);
+    let active = true;
+    const load = async () => {
+      setLoading(true);
+      setError("");
+      try {
+        const params = new URLSearchParams({ feature, prior_alpha: priorAlpha });
+        const response = await fetch(`/api/multinomial?${params}`);
+        const payload = await response.json();
+        if (!response.ok) {
+          throw new Error(
+            typeof payload.error === "string"
+              ? payload.error
+              : "Could not load multinomial probabilities.",
+          );
+        }
+        if (active) {
+          const result = payload as MultinomialResponse;
+          setChartData(result.combined);
+          setMeta(result);
+        }
+      } catch (loadError) {
+        if (active) {
+          setError(loadError instanceof Error ? loadError.message : "Could not load multinomial probabilities.");
+        }
+      } finally {
+        if (active) setLoading(false);
       }
-    );
-  }, [feature]);
+    };
+    void load();
+    return () => { active = false; };
+  }, [feature, priorAlpha]);
 
   const translatedData = chartData.map((item) => ({
     ...item,
@@ -74,13 +87,31 @@ const MultinomialChart = ({ feature, label }: MultinomialChartProps) => {
       CATEGORY_LABELS[feature]?.[item.category] ?? item.category,
   }));
 
-  const chartHeight = Math.max(320, translatedData.length * 24);
-
   return (
-    <Paper elevation={3} sx={{ p: 3, mb: 4 }}>
+    <Paper
+      elevation={3}
+      sx={{
+        p: 3,
+        mb: 4,
+        border: "1px solid",
+        borderColor: "rgba(148, 163, 184, 0.22)",
+        borderRadius: 3,
+        boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
+      }}
+    >
       <Typography variant="h5" sx={{ textAlign: "center", mb: 2 }}>
         {label}
       </Typography>
+
+      <TextField
+        label="Symmetric Dirichlet prior α"
+        type="number"
+        value={priorAlpha}
+        onChange={(event) => setPriorAlpha(event.target.value)}
+        slotProps={{ htmlInput: { min: 0.01, step: 0.1 } }}
+        sx={{ mb: 2, minWidth: 250 }}
+        helperText="Posterior means update as you change α."
+      />
 
       {meta && (
         <Typography
@@ -93,23 +124,21 @@ const MultinomialChart = ({ feature, label }: MultinomialChartProps) => {
         </Typography>
       )}
 
-      <Box sx={{ width: "100%", height: chartHeight }}>
+      {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+      {loading && <CircularProgress size={24} />}
+      <Box sx={{ width: "100%", height: 380 }}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart
+          <LineChart
             data={translatedData}
-            margin={{ top: 10, right: 30, left: 20, bottom: 90 }}
+            margin={{ top: 10, right: 25, left: 20, bottom: 75 }}
           >
             <CartesianGrid strokeDasharray="3 3" />
             <XAxis
               dataKey="category"
-              label={{
-                value: feature,
-                position: "insideBottom",
-                offset: -60,
-              }}
-              angle={-30}
+              angle={-35}
               textAnchor="end"
-              interval={0}
+              interval="preserveStartEnd"
+              height={70}
             />
             <YAxis
               label={{
@@ -119,6 +148,7 @@ const MultinomialChart = ({ feature, label }: MultinomialChartProps) => {
               }}
             />
             <Tooltip
+              labelFormatter={(value) => `${feature}: ${value}`}
               formatter={(value) =>
                 typeof value === "number"
                   ? value.toFixed(4)
@@ -126,20 +156,26 @@ const MultinomialChart = ({ feature, label }: MultinomialChartProps) => {
               }
             />
             <Legend />
-            <Bar
+            <Line
               dataKey="mle"
               name="MLE"
-              shape={(props: any) => (
-                <rect
-                  x={props.x}
-                  y={props.y}
-                  width={props.width}
-                  height={props.height}
-                  fill={COLORS[props.index % COLORS.length]}
-                />
-              )}
+              type="linear"
+              stroke="#1976d2"
+              strokeWidth={2}
+              dot={{ r: 3 }}
+              isAnimationActive={false}
             />
-          </BarChart>
+            <Line
+              dataKey="posterior"
+              name="Dirichlet posterior mean"
+              type="linear"
+              stroke="#ed6c02"
+              strokeWidth={2}
+              strokeDasharray="5 4"
+              dot={{ r: 3 }}
+              isAnimationActive={false}
+            />
+          </LineChart>
         </ResponsiveContainer>
       </Box>
 
@@ -164,8 +200,20 @@ const MultinomialChart = ({ feature, label }: MultinomialChartProps) => {
 
 const MultinomialGraph = () => {
   return (
-    <Box sx={{ p: 3, maxWidth: 1000, mx: "auto" }}>
-      <Typography variant="h4" sx={{ textAlign: "center", mb: 1 }}>
+    <Box
+      sx={{
+        width: "100%",
+        p: { xs: 2, md: 4 },
+        pt: { xs: 11, md: 12 },
+        pb: 6,
+        maxWidth: 1050,
+        mx: "auto",
+      }}
+    >
+      <Typography
+        variant="h4"
+        sx={{ textAlign: "center", mb: 1, fontWeight: 800, letterSpacing: "-0.03em" }}
+      >
         Multinomial Distribution
       </Typography>
 
@@ -173,12 +221,10 @@ const MultinomialGraph = () => {
         variant="body1"
         sx={{ textAlign: "center", mb: 4, color: "text.secondary" }}
       >
-        This multinomial distribution describes the probability of observing
-  each category when drawing from a fixed set of options. here,we apply
-  it to the Melbourne housing data from our melb_data.csv. lets just consider how houses are distributed
-  across type, sale status, region, and council area. Each bar represents
-  the empirical probability of that category, computed directly from our
-  dataset thanks.
+        Compare category-wise maximum-likelihood probabilities with the
+        Dirichlet posterior mean across housing type, sale method, region, and
+        council area. Adjust the symmetric prior concentration α to see how
+        stronger prior belief smooths categories with fewer observations.
       </Typography>
 
       {FEATURES.map((f) => (

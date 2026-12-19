@@ -11,6 +11,9 @@ import {
   Paper,
   Alert,
   CircularProgress,
+  Switch,
+  FormControlLabel,
+  TextField,
 } from "@mui/material";
 
 import {
@@ -25,9 +28,6 @@ import {
   ResponsiveContainer,
 } from "recharts";
 
-import { getFromServer } from "../../utils";
-
-
 interface Point {
   x: number;
   price: number;
@@ -35,15 +35,21 @@ interface Point {
 
 
 interface PolynomialResult {
-  feature: string;
+  feature?: string;
+  features?: string[];
   degree: number;
   coefficients: number[];
+  feature_names?: string[];
+  intercept?: number;
+  slice_value?: number;
+  fixed_values?: Record<string, number>;
+  n?: number;
 
   // Individual observations
   points: Point[];
 
   // Average price for each X value
-  averagePoints: Point[];
+  averagePoints?: Point[];
 
   // Smooth polynomial curve
   curvePoints: Point[];
@@ -84,6 +90,17 @@ const features = [
     label: "Year built",
   },
 ];
+
+const featureDefaults: Record<string, string> = {
+  Rooms: "3",
+  Distance: "10",
+  Bedroom2: "3",
+  Bathroom: "2",
+  Car: "1",
+  Landsize: "200",
+  BuildingArea: "100",
+  YearBuilt: "1990",
+};
 
 const formatPolynomial = (
   coefficients: number[]
@@ -129,8 +146,13 @@ const formatPolynomial = (
 
 
 const PolynomialFitPage = () => {
+  const [multivariate, setMultivariate] = useState(false);
   const [feature, setFeature] =
     useState("Rooms");
+  const [inputFeatures, setInputFeatures] = useState(["Distance"]);
+  const [fixedValues, setFixedValues] = useState<Record<string, string>>({
+    Distance: featureDefaults.Distance,
+  });
 
   const [degree, setDegree] =
     useState(1);
@@ -160,48 +182,65 @@ const PolynomialFitPage = () => {
       return [];
     }
 
-    return [...result.averagePoints].sort(
+    return [...(result.averagePoints ?? [])].sort(
       (a, b) => a.x - b.x
     );
   }, [result]);
 
 
-  const handleFit = () => {
+  const handleFit = async () => {
     setLoading(true);
     setError(null);
 
-    const endpoint =
-      `/api/polynomial-fit?feature=${encodeURIComponent(
-        feature
-      )}&degree=${degree}`;
-
-    getFromServer(
-      endpoint,
-      (data: unknown) => {
-        try {
-          setResult(
-            data as PolynomialResult
-          );
-        } catch (err) {
-          setError(
-            err instanceof Error
-              ? err.message
-              : "Failed to process polynomial result"
-          );
-        } finally {
-          setLoading(false);
+    try {
+      const params = new URLSearchParams({ degree: String(degree) });
+      let endpoint: string;
+      if (multivariate) {
+        if (inputFeatures.length < 1 || inputFeatures.length > 4) {
+          throw new Error("Choose between one and four additional input features.");
         }
+        const fixed: Record<string, number> = {};
+        for (const inputFeature of inputFeatures) {
+          const rawValue = fixedValues[inputFeature]?.trim();
+          const value = Number(rawValue);
+          if (!rawValue || !Number.isFinite(value)) {
+            throw new Error(`Enter a valid fixed value for ${inputFeature}.`);
+          }
+          fixed[inputFeature] = value;
+        }
+        params.set("features", [feature, ...inputFeatures].join(","));
+        params.set("fixed_values", JSON.stringify(fixed));
+        endpoint = `/api/polynomial-fit/multivariate?${params}`;
+      } else {
+        params.set("feature", feature);
+        endpoint = `/api/polynomial-fit?${params}`;
       }
-    );
+
+      const response = await fetch(endpoint);
+      const payload = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof payload.error === "string" ? payload.error : "Polynomial fitting failed.",
+        );
+      }
+      setResult(payload as PolynomialResult);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to fit polynomial.");
+    } finally {
+      setLoading(false);
+    }
   };
 
 
   return (
     <Box
       sx={{
-        p: 4,
-        maxWidth: 1300,
-        margin: "0 auto",
+        width: "100%",
+        p: { xs: 2, md: 4 },
+        pt: { xs: 11, md: 12 },
+        pb: 6,
+        maxWidth: 1320,
+        mx: "auto",
       }}
     >
 
@@ -209,6 +248,7 @@ const PolynomialFitPage = () => {
       <Typography
         variant="h4"
         gutterBottom
+        sx={{ textAlign: "center", fontWeight: 800, letterSpacing: "-0.03em" }}
       >
         Polynomial Curve Fitting
       </Typography>
@@ -217,12 +257,11 @@ const PolynomialFitPage = () => {
       <Typography
         variant="body1"
         color="text.secondary"
-        sx={{ mb: 3 }}
+        sx={{ mb: 4, mx: "auto", maxWidth: 820, textAlign: "center" }}
       >
-        Explore the relationship between a
-        feature and house price, and compare
-        the observed data, average prices,
-        and polynomial model.
+        Fit univariate curves or multivariate polynomials with up to five input
+        features. The multivariate view plots one selected feature while holding
+        the other inputs at the values you provide.
       </Typography>
 
 
@@ -231,6 +270,10 @@ const PolynomialFitPage = () => {
         sx={{
           p: 3,
           mb: 3,
+          border: "1px solid",
+          borderColor: "rgba(148, 163, 184, 0.22)",
+          borderRadius: 3,
+          boxShadow: "0 12px 32px rgba(15, 23, 42, 0.06)",
         }}
       >
 
@@ -242,6 +285,21 @@ const PolynomialFitPage = () => {
             alignItems: "center",
           }}
         >
+
+          <FormControlLabel
+            control={
+              <Switch
+                checked={multivariate}
+                onChange={(event) => {
+                  const enabled = event.target.checked;
+                  setMultivariate(enabled);
+                  if (enabled) setDegree((current) => Math.min(current, 5));
+                  setResult(null);
+                }}
+              />
+            }
+            label={multivariate ? `${inputFeatures.length + 1} input features` : "One input feature"}
+          />
 
           {/* Feature */}
 
@@ -257,11 +315,19 @@ const PolynomialFitPage = () => {
               labelId="feature-label"
               value={feature}
               label="X-axis Feature"
-              onChange={(event) =>
-                setFeature(
-                  event.target.value
-                )
-              }
+              onChange={(event) => {
+                const nextFeature = event.target.value;
+                setFeature(nextFeature);
+                let nextInputs = inputFeatures.filter((item) => item !== nextFeature);
+                if (multivariate && nextInputs.length === 0) {
+                  nextInputs = [features.find((item) => item.value !== nextFeature)?.value ?? "Distance"];
+                }
+                setInputFeatures(nextInputs);
+                setFixedValues((current) => Object.fromEntries(
+                  nextInputs.map((item) => [item, current[item] ?? featureDefaults[item] ?? "0"]),
+                ));
+                setResult(null);
+              }}
             >
 
               {features.map((item) => (
@@ -277,6 +343,58 @@ const PolynomialFitPage = () => {
 
           </FormControl>
 
+          {multivariate && (
+            <>
+              <FormControl sx={{ minWidth: 220 }}>
+                <InputLabel id="input-features-label">Additional input features</InputLabel>
+                <Select
+                  labelId="input-features-label"
+                  multiple
+                  value={inputFeatures}
+                  label="Additional input features"
+                  renderValue={(selected) => selected.join(", ")}
+                  onChange={(event) => {
+                    const selected = event.target.value as string[];
+                    if (selected.length < 1 || selected.length > 4) {
+                      setError("Select between one and four additional input features.");
+                      return;
+                    }
+                    setInputFeatures(selected);
+                    setFixedValues((current) => Object.fromEntries(
+                      selected.map((item) => [item, current[item] ?? featureDefaults[item] ?? "0"]),
+                    ));
+                    setError(null);
+                    setResult(null);
+                  }}
+                >
+                  {features
+                    .filter((item) => item.value !== feature)
+                    .map((item) => (
+                      <MenuItem key={item.value} value={item.value}>
+                        {item.label}
+                      </MenuItem>
+                    ))}
+                </Select>
+              </FormControl>
+              {inputFeatures.map((inputFeature) => (
+                <TextField
+                  key={inputFeature}
+                  label={`${inputFeature} held constant`}
+                  type="number"
+                  value={fixedValues[inputFeature] ?? ""}
+                  onChange={(event) => {
+                    setFixedValues((current) => ({
+                      ...current,
+                      [inputFeature]: event.target.value,
+                    }));
+                    setResult(null);
+                  }}
+                  sx={{ minWidth: 190 }}
+                  helperText="Value used for this input when plotting the curve"
+                />
+              ))}
+            </>
+          )}
 
 
           <FormControl
@@ -298,7 +416,7 @@ const PolynomialFitPage = () => {
               }
             >
 
-              {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(
+              {Array.from({ length: multivariate ? 5 : 10 }, (_, index) => index + 1).map(
                 (value) => (
                   <MenuItem
                     key={value}
@@ -375,9 +493,15 @@ const PolynomialFitPage = () => {
                 fontSize: "1.1rem",
               }}
             >
-              Price ={" "}
-              {formatPolynomial(
-                result.coefficients
+              {result.feature_names ? (
+                <>
+                  Price = {result.intercept?.toFixed(3)}
+                  {result.coefficients.map((coefficient, index) =>
+                    ` ${coefficient < 0 ? "-" : "+"} ${Math.abs(coefficient).toFixed(3)}·${result.feature_names?.[index]}`,
+                  ).join("")}
+                </>
+              ) : (
+                <>Price = {formatPolynomial(result.coefficients)}</>
               )}
             </Typography>
 
@@ -387,10 +511,18 @@ const PolynomialFitPage = () => {
               color="text.secondary"
               sx={{ mt: 1 }}
             >
-              Feature: {result.feature}
+              Features: {result.features?.join(" and ") ?? result.feature}
+              {result.fixed_values && `; fixed inputs: ${Object.entries(result.fixed_values)
+                .map(([name, value]) => `${name} = ${value}`)
+                .join(", ")}`}
               {"  |  "}
               Degree: {result.degree}
             </Typography>
+            {result.features && (
+              <Typography variant="caption" color="text.secondary">
+                z(feature) = (feature − training mean) / training standard deviation.
+              </Typography>
+            )}
 
           </Paper>
 
@@ -415,9 +547,9 @@ const PolynomialFitPage = () => {
               variant="body2"
               sx={{ mb: 1 }}
             >
-              <strong>Individual observations:</strong>{" "}
-              Each point represents one house
-              in the original dataset.
+              <strong>Observed data:</strong>{" "}
+              Each point represents a house. For the two-input model,
+              observations are shown alongside a slice of the fitted surface.
             </Typography>
 
 
@@ -425,18 +557,16 @@ const PolynomialFitPage = () => {
               variant="body2"
               sx={{ mb: 1 }}
             >
-              <strong>Average price:</strong>{" "}
-              The average house price for
-              each value of the selected feature.
+              <strong>Polynomial fit:</strong>{" "}
+              In multivariate mode, the curve holds the second feature at your
+              selected value. Coefficients use the displayed polynomial basis.
             </Typography>
 
 
             <Typography
               variant="body2"
             >
-              <strong>Polynomial fit:</strong>{" "}
-              The mathematical curve fitted
-              to the original observations.
+              {result.n ? `Complete observations used: ${result.n}.` : ""}
             </Typography>
 
           </Paper>
@@ -527,7 +657,7 @@ const PolynomialFitPage = () => {
                     data={originalPoints}
                   />
 
-                  <Line
+                  {!multivariate && <Line
                     name="Average Price"
                     data={averagePoints}
                     dataKey="price"
@@ -539,7 +669,7 @@ const PolynomialFitPage = () => {
                       r: 7,
                     }}
                     strokeWidth={2}
-                  />
+                  />}
 
                   <Line
                     name={`Polynomial Fit (Degree ${result.degree})`}

@@ -1,6 +1,108 @@
 
 import numpy as np
 import pandas as pd
+from sklearn.linear_model import LinearRegression
+from sklearn.preprocessing import PolynomialFeatures
+
+
+def multivariate_polynomial_fit(
+    data: pd.DataFrame,
+    features: list[str],
+    degree: int,
+    fixed_values: dict[str, float] | None = None,
+    slice_value: float | None = None,
+):
+    """Fit a multivariate polynomial and return a slice over the first input."""
+    if not 2 <= len(features) <= 5 or len(set(features)) != len(features):
+        raise ValueError("Select between two and five different input features.")
+    if "Price" in features:
+        raise ValueError("Price is the target and cannot be an input feature.")
+    if not 1 <= degree <= 5:
+        raise ValueError("Degree must be between 1 and 5.")
+
+    missing = [feature for feature in [*features, "Price"] if feature not in data.columns]
+    if missing:
+        raise ValueError(f"Unknown feature(s): {', '.join(missing)}")
+
+    subset = data[[*features, "Price"]].apply(
+        pd.to_numeric, errors="coerce"
+    ).dropna()
+    if len(subset) < 3:
+        raise ValueError("At least three complete observations are required.")
+
+    X = subset[features].to_numpy(dtype=float)
+    y = subset["Price"].to_numpy(dtype=float)
+    feature_means = X.mean(axis=0)
+    feature_scales = X.std(axis=0)
+    if np.any(feature_scales == 0):
+        raise ValueError("Every input feature must vary across observations.")
+    standardized_X = (X - feature_means) / feature_scales
+    polynomial = PolynomialFeatures(degree=degree, include_bias=False)
+    transformed = polynomial.fit_transform(standardized_X)
+    model = LinearRegression().fit(transformed, y)
+
+    fixed_values = fixed_values or {}
+    unexpected_features = set(fixed_values) - set(features[1:])
+    if unexpected_features:
+        raise ValueError(
+            "Fixed values can only be provided for non-plotted input features."
+        )
+    resolved_fixed_values = {}
+    for index, input_feature in enumerate(features[1:], start=1):
+        raw_value = fixed_values.get(input_feature)
+        if raw_value is None and index == 1:
+            raw_value = slice_value
+        value = (
+            float(subset[input_feature].median())
+            if raw_value is None
+            else float(raw_value)
+        )
+        if not np.isfinite(value):
+            raise ValueError(f"The fixed value for {input_feature} must be finite.")
+        resolved_fixed_values[input_feature] = value
+
+    x_grid = np.linspace(
+        float(subset[features[0]].min()),
+        float(subset[features[0]].max()),
+        150,
+    )
+    curve_X = np.tile(feature_means, (len(x_grid), 1))
+    curve_X[:, 0] = x_grid
+    for index, input_feature in enumerate(features[1:], start=1):
+        curve_X[:, index] = resolved_fixed_values[input_feature]
+    curve_y = model.predict(
+        polynomial.transform((curve_X - feature_means) / feature_scales)
+    )
+    sample_indexes = np.linspace(
+        0, len(subset) - 1, min(len(subset), 300), dtype=int
+    )
+
+    return {
+        "features": features,
+        "degree": degree,
+        "slice_value": resolved_fixed_values[features[1]],
+        "fixed_values": resolved_fixed_values,
+        "feature_means": [float(value) for value in feature_means],
+        "feature_scales": [float(value) for value in feature_scales],
+        "feature_names": polynomial.get_feature_names_out(
+            [f"z({feature})" for feature in features]
+        ).tolist(),
+        "coefficients": [float(value) for value in model.coef_],
+        "intercept": float(model.intercept_),
+        "n": int(len(subset)),
+        "points": [
+            {
+                "x": float(X[index, 0]),
+                "price": float(y[index]),
+                "slice_feature": float(X[index, 1]),
+            }
+            for index in sample_indexes
+        ],
+        "curvePoints": [
+            {"x": float(x), "price": float(price)}
+            for x, price in zip(x_grid, curve_y)
+        ],
+    }
 
 
 def polynomial_fit(

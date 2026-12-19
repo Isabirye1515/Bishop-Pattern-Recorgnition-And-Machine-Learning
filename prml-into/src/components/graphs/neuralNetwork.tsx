@@ -101,8 +101,10 @@ export default function NeuralNetworkPage() {
   const [epochs, setEpochs] = useState(300);
   const [regularization, setRegularization] = useState(0.0001);
   const [loading, setLoading] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<TrainingResponse | null>(null);
+  const [exportedModelId, setExportedModelId] = useState("");
   const [selectedRowNumber, setSelectedRowNumber] = useState<number | "">("");
 
   useEffect(() => {
@@ -168,6 +170,7 @@ export default function NeuralNetworkPage() {
   const train = async () => {
     setLoading(true);
     setError("");
+    setExportedModelId("");
     try {
       const response = await fetch("/api/neural-network/train", {
         method: "POST",
@@ -197,6 +200,35 @@ export default function NeuralNetworkPage() {
       setError(caught instanceof Error ? caught.message : "Training failed.");
     } finally {
       setLoading(false);
+    }
+  };
+
+  const exportModel = async () => {
+    setExporting(true);
+    setError("");
+    setExportedModelId("");
+    try {
+      const response = await fetch("/api/neural-network/export", { method: "POST" });
+      if (!response.ok) {
+        const body = await response.json();
+        throw new Error(
+          typeof body.error === "string" ? body.error : "Model export failed.",
+        );
+      }
+
+      const downloadUrl = URL.createObjectURL(await response.blob());
+      const anchor = document.createElement("a");
+      anchor.href = downloadUrl;
+      anchor.download = "bishop-neural-network.zip";
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.setTimeout(() => URL.revokeObjectURL(downloadUrl), 1000);
+      setExportedModelId(response.headers.get("X-Model-Id") ?? "");
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Model export failed.");
+    } finally {
+      setExporting(false);
     }
   };
 
@@ -239,10 +271,23 @@ export default function NeuralNetworkPage() {
         component={Link}
         to="/neural-network/test"
         variant="outlined"
-        sx={{ mb: 2 }}
+        sx={{ mb: 2, mr: 1 }}
       >
         Test trained model
       </Button>
+      <Button
+        variant="contained"
+        disabled={!result || loading || exporting}
+        onClick={exportModel}
+        sx={{ mb: 2 }}
+      >
+        {exporting ? "Exporting..." : "Export model"}
+      </Button>
+      {exportedModelId && (
+        <Typography color="text.secondary" sx={{ mb: 2 }}>
+          Saved model {exportedModelId}; the export bundle has been downloaded.
+        </Typography>
+      )}
 
       <Grid container spacing={2}>
         <Grid size={{ xs: 12, md: 4 }}>
